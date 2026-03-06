@@ -29,7 +29,6 @@ import numpy as np
 
 from src.utils.config import settings
 
-
 class Camera3D:
     """Perspective camera with configurable position, target and FOV."""
 
@@ -72,10 +71,6 @@ class Camera3D:
         self.near: float = near
         self.far: float = far
 
-                                                                          
-                
-                                                                          
-
     def get_view_matrix(self) -> np.ndarray:
         """Return a 4×4 *look-at* view matrix (column-major, float32).
 
@@ -106,10 +101,6 @@ class Camera3D:
         """
         return _perspective(self.fov_deg, self.aspect_ratio, self.near, self.far)
 
-                                                                          
-                          
-                                                                          
-
     def set_position(self, x: float, y: float, z: float) -> None:
         self.position[:] = (x, y, z)
 
@@ -125,10 +116,6 @@ class Camera3D:
             raise ValueError("Height must be > 0 for aspect ratio.")
         self.aspect_ratio = width / height
 
-                                                                          
-                    
-                                                                          
-
     def __repr__(self) -> str:
         return (
             f"Camera3D(pos={self.position.tolist()}, "
@@ -136,16 +123,10 @@ class Camera3D:
             f"fov={self.fov_deg}°, aspect={self.aspect_ratio:.4f})"
         )
 
-
-                                                                          
-                                              
-                                                                          
-
 def _normalize(v: np.ndarray) -> np.ndarray:
     """Return the unit vector of *v*, or the zero vector if ||v|| == 0."""
     n: float = np.linalg.norm(v)
     return v / n if n != 0.0 else v
-
 
 def _look_at(
     eye: np.ndarray,
@@ -153,11 +134,10 @@ def _look_at(
     up: np.ndarray,
 ) -> np.ndarray:
     """Build a 4×4 look-at view matrix (column-major, float32)."""
-    f: np.ndarray = _normalize(target - eye)                 
-    r: np.ndarray = _normalize(np.cross(f, up))             
-    u: np.ndarray = np.cross(r, f)                                   
+    f: np.ndarray = _normalize(target - eye)
+    r: np.ndarray = _normalize(np.cross(f, up))
+    u: np.ndarray = np.cross(r, f)
 
-                                                           
     mat = np.eye(4, dtype=np.float32)
     mat[0, 0:3] = r
     mat[1, 0:3] = u
@@ -168,7 +148,6 @@ def _look_at(
     mat[2, 3] = np.dot(f, eye)
 
     return mat
-
 
 def _perspective(
     fov_deg: float,

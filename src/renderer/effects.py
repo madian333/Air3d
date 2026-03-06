@@ -109,11 +109,6 @@ try:
 except ImportError:
     _GL_AVAILABLE = False
 
-
-                                                                          
-                    
-                                                                          
-
 PBR_VERTEX_SRC: str = """
 #version 330 core
 
@@ -213,10 +208,6 @@ void main()
 }
 """
 
-                                                                          
-                                             
-                                                                          
-
 HOLO_LINE_VERT_SRC: str = """
 #version 330 core
 
@@ -258,10 +249,6 @@ void main()
     FragColor = vec4(color, 0.85);
 }
 """
-
-                                                                          
-                                                          
-                                                                          
 
 HOLO_JOINT_VERT_SRC: str = """
 #version 330 core
@@ -312,21 +299,15 @@ void main()
 }
 """
 
-
-                                                                          
-                                   
-                                                                          
-
 @dataclass
 class Particle:
     """A single particle in a burst effect."""
-    position: np.ndarray                       
-    velocity: np.ndarray                           
-    color: np.ndarray                        
-    life: float = 1.0                                    
+    position: np.ndarray
+    velocity: np.ndarray
+    color: np.ndarray
+    life: float = 1.0
     max_life: float = 1.0
     size: float = 6.0
-
 
 class ParticleSystem:
     """Simple particle burst system for split/snap effects.
@@ -349,7 +330,7 @@ class ParticleSystem:
     ) -> None:
         """Emit a burst of particles from a point."""
         for _ in range(count):
-                                               
+
             theta = random.uniform(0, 2 * math.pi)
             phi = random.uniform(-math.pi / 2, math.pi / 2)
             dx = math.cos(phi) * math.cos(theta)
@@ -374,7 +355,6 @@ class ParticleSystem:
             )
             self.particles.append(p)
 
-                     
         if len(self.particles) > self.max_particles:
             self.particles = self.particles[-self.max_particles:]
 
@@ -388,11 +368,11 @@ class ParticleSystem:
         Uses vibrant neon colours and higher speed for impactful feel.
         """
         neon_colors = [
-            np.array([1.0, 0.2, 0.4], dtype=np.float32),             
-            np.array([0.3, 1.0, 0.5], dtype=np.float32),               
-            np.array([0.2, 0.6, 1.0], dtype=np.float32),                  
-            np.array([1.0, 0.8, 0.1], dtype=np.float32),                
-            np.array([0.8, 0.3, 1.0], dtype=np.float32),           
+            np.array([1.0, 0.2, 0.4], dtype=np.float32),
+            np.array([0.3, 1.0, 0.5], dtype=np.float32),
+            np.array([0.2, 0.6, 1.0], dtype=np.float32),
+            np.array([1.0, 0.8, 0.1], dtype=np.float32),
+            np.array([0.8, 0.3, 1.0], dtype=np.float32),
         ]
         for _ in range(60):
             theta = random.uniform(0, 2 * math.pi)
@@ -426,7 +406,7 @@ class ParticleSystem:
             dx = math.cos(theta)
             dz = math.sin(theta)
             vel = np.array([dx, 0, dz], dtype=np.float32) * random.uniform(1.0, 2.5)
-            c = np.array([0.3, 0.9, 1.0], dtype=np.float32)        
+            c = np.array([0.3, 0.9, 1.0], dtype=np.float32)
             p_life = random.uniform(0.2, 0.5)
             self.particles.append(Particle(
                 position=origin.copy(),
@@ -445,9 +425,9 @@ class ParticleSystem:
             if p.life <= 0:
                 continue
             p.position = p.position + p.velocity * dt
-                     
+
             p.velocity[1] -= 2.0 * dt
-                  
+
             p.velocity *= max(0.0, 1.0 - 1.5 * dt)
             alive.append(p)
         self.particles = alive
@@ -464,16 +444,10 @@ class ParticleSystem:
         for i, p in enumerate(self.particles):
             t = p.life / p.max_life if p.max_life > 0 else 0
             data[i, 0:3] = p.position
-            data[i, 3:6] = p.color * t            
-            data[i, 6] = p.size * t          
+            data[i, 3:6] = p.color * t
+            data[i, 6] = p.size * t
         return data
 
-
-                                                                          
-                               
-                                                                          
-
-                                     
 _HAND_BONES: List[Tuple[int, int]] = [
     (0, 1), (1, 2), (2, 3), (3, 4),
     (0, 5), (5, 6), (6, 7), (7, 8),
@@ -483,28 +457,24 @@ _HAND_BONES: List[Tuple[int, int]] = [
     (5, 9), (9, 13), (13, 17),
 ]
 
-                                                                      
 _FINGER_COLORS = [
-    np.array([0.0, 0.9, 1.0], dtype=np.float32),                 
-    np.array([0.2, 1.0, 0.5], dtype=np.float32),                  
-    np.array([0.4, 0.6, 1.0], dtype=np.float32),                  
-    np.array([0.8, 0.4, 1.0], dtype=np.float32),                  
-    np.array([1.0, 0.3, 0.6], dtype=np.float32),                 
+    np.array([0.0, 0.9, 1.0], dtype=np.float32),
+    np.array([0.2, 1.0, 0.5], dtype=np.float32),
+    np.array([0.4, 0.6, 1.0], dtype=np.float32),
+    np.array([0.8, 0.4, 1.0], dtype=np.float32),
+    np.array([1.0, 0.3, 0.6], dtype=np.float32),
 ]
 
-                              
 _LM_TO_FINGER = {
-    0: 0,                     
-    1: 0, 2: 0, 3: 0, 4: 0,             
-    5: 1, 6: 1, 7: 1, 8: 1,             
-    9: 2, 10: 2, 11: 2, 12: 2,           
-    13: 3, 14: 3, 15: 3, 16: 3,        
-    17: 4, 18: 4, 19: 4, 20: 4,         
+    0: 0,
+    1: 0, 2: 0, 3: 0, 4: 0,
+    5: 1, 6: 1, 7: 1, 8: 1,
+    9: 2, 10: 2, 11: 2, 12: 2,
+    13: 3, 14: 3, 15: 3, 16: 3,
+    17: 4, 18: 4, 19: 4, 20: 4,
 }
 
-                                                                
 _PALM_CONNECTIONS = [(5, 9), (9, 13), (13, 17)]
-
 
 def build_hand_skeleton_data(
     landmarks: list,
@@ -529,12 +499,10 @@ def build_hand_skeleton_data(
     if landmarks is None or len(landmarks) < 21:
         return None, None
 
-                                                                 
     positions = np.zeros((21, 3), dtype=np.float32)
     for i, lm in enumerate(landmarks):
         positions[i] = [lm.gl_x * 3.0, lm.gl_y * 2.5, 0.0]
 
-                   
     joint_data = np.zeros((21, 6), dtype=np.float32)
     for i in range(21):
         joint_data[i, 0:3] = positions[i]
@@ -544,10 +512,9 @@ def build_hand_skeleton_data(
             finger = _LM_TO_FINGER.get(i, 0)
             joint_data[i, 3:6] = _FINGER_COLORS[finger]
 
-                   
     line_data = np.zeros((len(_HAND_BONES) * 2, 6), dtype=np.float32)
     for bi, (a, b) in enumerate(_HAND_BONES):
-                                     
+
         if color_override is not None:
             c = color_override
         else:
@@ -562,31 +529,20 @@ def build_hand_skeleton_data(
 
     return line_data, joint_data
 
-
-                                                                          
-                                
-                                                                          
-
 SPLIT_MODE_COLORS: List[Tuple[float, float, float]] = [
-    (1.0, 0.15, 0.4),              
-    (0.2, 1.0, 0.4),                 
-    (0.15, 0.5, 1.0),                   
-    (1.0, 0.85, 0.1),                 
-    (0.75, 0.2, 1.0),            
-    (1.0, 0.5, 0.1),             
-    (0.1, 1.0, 0.9),                
-    (1.0, 0.3, 0.7),              
+    (1.0, 0.15, 0.4),
+    (0.2, 1.0, 0.4),
+    (0.15, 0.5, 1.0),
+    (1.0, 0.85, 0.1),
+    (0.75, 0.2, 1.0),
+    (1.0, 0.5, 0.1),
+    (0.1, 1.0, 0.9),
+    (1.0, 0.3, 0.7),
 ]
-
 
 def get_split_mode_color(component_idx: int) -> Tuple[float, float, float]:
     """Return a high-contrast neon colour for the given component index."""
     return SPLIT_MODE_COLORS[component_idx % len(SPLIT_MODE_COLORS)]
-
-
-                                                                          
-                                                    
-                                                                          
 
 def draw_holographic_hand(
     frame: np.ndarray,
@@ -614,36 +570,32 @@ def draw_holographic_hand(
 
     h, w = frame.shape[:2]
 
-                                              
     finger_bgr = [
-        (255, 230, 0),                  
-        (100, 255, 50),                  
-        (255, 150, 100),                 
-        (255, 100, 200),                 
-        (150, 80, 255),                 
+        (255, 230, 0),
+        (100, 255, 50),
+        (255, 150, 100),
+        (255, 100, 200),
+        (150, 80, 255),
     ]
 
     pulse = 0.7 + 0.3 * glow_phase
 
-                                 
     for a, b in _HAND_BONES:
         fa = _LM_TO_FINGER.get(a, 0)
         fb = _LM_TO_FINGER.get(b, 0)
         ca = finger_bgr[fa]
         cb = finger_bgr[fb]
-                        
+
         c = tuple(int((ca[i] + cb[i]) / 2 * pulse) for i in range(3))
 
         p1 = (landmarks[a].px, landmarks[a].py)
         p2 = (landmarks[b].px, landmarks[b].py)
 
-                                    
         glow_c = tuple(int(v * 0.3) for v in c)
         cv2.line(frame, p1, p2, glow_c, thickness + 4, cv2.LINE_AA)
-                                  
+
         cv2.line(frame, p1, p2, c, thickness, cv2.LINE_AA)
 
-                           
     for i in range(21):
         finger = _LM_TO_FINGER.get(i, 0)
         c = finger_bgr[finger]
@@ -651,10 +603,9 @@ def draw_holographic_hand(
 
         pt = (landmarks[i].px, landmarks[i].py)
 
-                    
         cv2.circle(frame, pt, 7, tuple(int(v * 0.25) for v in c), -1, cv2.LINE_AA)
-                  
+
         cv2.circle(frame, pt, 4, c_pulse, -1, cv2.LINE_AA)
-                                                                
+
         if i in (4, 8, 12, 16, 20):
             cv2.circle(frame, pt, 2, (255, 255, 255), -1, cv2.LINE_AA)

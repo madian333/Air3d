@@ -40,11 +40,6 @@ import numpy as np
 
 from src.utils.config import settings
 
-
-                                                                      
-                 
-                                                                      
-
 @dataclass(frozen=True, slots=True)
 class Landmark:
     """A single hand landmark with multiple coordinate representations.
@@ -72,22 +67,19 @@ class Landmark:
     """
 
     id: int
-                       
+
     px: int
     py: int
-                                             
+
     nx: float
     ny: float
     nz: float
-                                    
+
     gl_x: float
     gl_y: float
     gl_z: float
 
-
-                                                      
 HandLandmarks = List[Landmark]
-
 
 @dataclass(frozen=True, slots=True)
 class DetectedHand:
@@ -104,13 +96,8 @@ class DetectedHand:
         MediaPipe's confidence in the handedness classification (0–1).
     """
     landmarks: HandLandmarks
-    label: str                         
-    score: float                           
-
-
-                                                                      
-          
-                                                                      
+    label: str
+    score: float
 
 class HandDetector:
     """Wraps MediaPipe Hands and returns structured landmark data.
@@ -120,7 +107,6 @@ class HandDetector:
     ``run.py`` or a dedicated drawing utility).
     """
 
-                                                               
     _mp_hands = mp.solutions.hands
 
     def __init__(
@@ -156,19 +142,12 @@ class HandDetector:
             else settings.hand_confidence
         )
 
-        # MediaPipe Hands will automatically use GPU if available
-        # The legacy API doesn't expose explicit GPU delegate configuration,
-        # but MediaPipe will use GPU acceleration when possible
         self._hands = self._mp_hands.Hands(
             static_image_mode=static_image_mode,
             max_num_hands=max_num_hands,
             min_detection_confidence=det_conf,
             min_tracking_confidence=trk_conf,
         )
-
-                                                                          
-                
-                                                                          
 
     def find_hands(self, frame: np.ndarray) -> List[DetectedHand]:
         """Detect hands and return structured landmark + handedness data.
@@ -187,8 +166,7 @@ class HandDetector:
         """
         h, w, _ = frame.shape
 
-                                      
-        rgb_frame: np.ndarray = frame[:, :, ::-1]                             
+        rgb_frame: np.ndarray = frame[:, :, ::-1]
         results = self._hands.process(rgb_frame)
 
         all_hands: List[DetectedHand] = []
@@ -199,22 +177,17 @@ class HandDetector:
         for i, hand_lms in enumerate(results.multi_hand_landmarks):
             hand: HandLandmarks = []
             for idx, lm in enumerate(hand_lms.landmark):
-                                           
+
                 px: int = int(min(lm.x * w, w - 1))
                 py: int = int(min(lm.y * h, h - 1))
 
-                                                                
                 nx: float = lm.x
                 ny: float = lm.y
                 nz: float = lm.z
 
-                                            
-                                                         
-                                                                       
-                                                                           
                 gl_x: float = lm.x * 2.0 - 1.0
-                gl_y: float = -(lm.y * 2.0 - 1.0)                 
-                gl_z: float = -lm.z                               
+                gl_y: float = -(lm.y * 2.0 - 1.0)
+                gl_z: float = -lm.z
 
                 hand.append(
                     Landmark(
@@ -225,24 +198,19 @@ class HandDetector:
                     )
                 )
 
-                                              
-            label: str = "Right"            
+            label: str = "Right"
             score: float = 0.5
             if (
                 results.multi_handedness is not None
                 and i < len(results.multi_handedness)
             ):
                 cls = results.multi_handedness[i].classification[0]
-                label = cls.label                      
+                label = cls.label
                 score = cls.score
 
             all_hands.append(DetectedHand(landmarks=hand, label=label, score=score))
 
         return all_hands
-
-                                                                          
-                      
-                                                                          
 
     @staticmethod
     def get_distance(p1: Landmark, p2: Landmark, use_pixel: bool = True) -> float:
@@ -282,10 +250,6 @@ class HandDetector:
             + (p2.gl_z - p1.gl_z) ** 2
         )
 
-                                                                          
-             
-                                                                          
-
     def close(self) -> None:
         """Release MediaPipe resources."""
         self._hands.close()
@@ -301,13 +265,7 @@ class HandDetector:
             f"HandDetector(max_hands={self._hands._max_num_hands if hasattr(self._hands, '_max_num_hands') else '?'})"
         )
 
-
-                                                                          
-                           
-                                                                          
-
 import threading
-
 
 class TrackingThread:
     """Runs ``HandDetector.find_hands()`` in a background thread.
@@ -333,21 +291,13 @@ class TrackingThread:
     def __init__(self, detector: HandDetector) -> None:
         self._detector: HandDetector = detector
 
-        # Use a queue for frame submission (thread-safe, non-blocking)
-        # Max size 1 to ensure we only process the latest frame
         self._frame_queue: Queue = Queue(maxsize=1)
-        
-        # Use a lock only for reading the latest results (minimal contention)
+
         self._result_lock = threading.Lock()
         self._latest_hands: List[DetectedHand] = []
 
-                 
         self._running: bool = False
         self._thread: Optional[threading.Thread] = None
-
-                                                                          
-               
-                                                                          
 
     def start(self) -> None:
         """Spawn the background tracking thread."""
@@ -360,7 +310,6 @@ class TrackingThread:
     def stop(self) -> None:
         """Signal the worker to exit and wait for it to finish."""
         self._running = False
-        # Put a sentinel value to wake the worker
         try:
             self._frame_queue.put_nowait(None)
         except:
@@ -369,10 +318,6 @@ class TrackingThread:
             self._thread.join(timeout=2.0)
             self._thread = None
 
-                                                                          
-                                              
-                                                                          
-
     def submit_frame(self, frame: np.ndarray) -> None:
         """Provide a new frame for the worker to process.
 
@@ -380,19 +325,16 @@ class TrackingThread:
         is automatically discarded (latest-wins policy). Non-blocking.
         """
         try:
-            # Try to put the frame, but don't block if queue is full
-            # This ensures we always process the latest frame
             if not self._frame_queue.full():
                 self._frame_queue.put_nowait(frame)
             else:
-                # Queue is full, replace the item
                 try:
-                    self._frame_queue.get_nowait()  # Remove old frame
+                    self._frame_queue.get_nowait()
                 except Empty:
                     pass
                 self._frame_queue.put_nowait(frame)
         except:
-            pass  # Ignore queue errors (thread might be stopping)
+            pass
 
     def get_latest_landmarks(self) -> List[DetectedHand]:
         """Return the most recent detected-hand results (non-blocking).
@@ -400,34 +342,23 @@ class TrackingThread:
         Returns an empty list if no results are available yet.
         """
         with self._result_lock:
-            # Return a copy to avoid race conditions
             return self._latest_hands.copy() if self._latest_hands else []
-
-                                                                          
-            
-                                                                          
 
     def _worker(self) -> None:
         """Background loop: wait for a frame, run inference, store results."""
         while self._running:
             try:
-                # Wait for a frame (blocks until one is available)
                 frame = self._frame_queue.get(timeout=0.1)
-                
-                # None is a sentinel value to stop the thread
+
                 if frame is None:
                     break
-                
-                # Run inference
+
                 hands = self._detector.find_hands(frame)
-                
-                # Store results (minimal lock time)
+
                 with self._result_lock:
                     self._latest_hands = hands
-                    
+
             except Empty:
-                # Timeout - check if we should continue
                 continue
             except Exception:
-                # Ignore errors and continue
                 continue

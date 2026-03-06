@@ -20,11 +20,8 @@ from typing import Annotated
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-                                                                            
-                               
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _ENV_FILE = _PROJECT_ROOT / ".env"
-
 
 class AppSettings(BaseSettings):
     """Centralised, validated application settings."""
@@ -36,12 +33,9 @@ class AppSettings(BaseSettings):
         case_sensitive=False,
     )
 
-                                                                          
-            
-                                                                          
     camera_index: Annotated[int, Field(ge=0)] = Field(
-        default=2,  
-        description="OpenCV capture device index.",
+        default=0,
+        description="OpenCV capture device index (0 = first camera).",
     )
     frame_width: Annotated[int, Field(gt=0)] = Field(
         default=1280,
@@ -52,9 +46,6 @@ class AppSettings(BaseSettings):
         description="Desired capture frame height in pixels.",
     )
 
-                                                                          
-                   
-                                                                          
     hand_confidence: Annotated[float, Field(ge=0.0, le=1.0)] = Field(
         default=0.7,
         description=(
@@ -63,9 +54,6 @@ class AppSettings(BaseSettings):
         ),
     )
 
-                                                                          
-                
-                                                                          
     @field_validator("hand_confidence", mode="before")
     @classmethod
     def _clamp_confidence(cls, v: float) -> float:
@@ -77,6 +65,4 @@ class AppSettings(BaseSettings):
             )
         return value
 
-
-                                                  
 settings = AppSettings()

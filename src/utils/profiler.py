@@ -54,32 +54,22 @@ from typing import Deque, Tuple
 import cv2
 import numpy as np
 
-
-                                                                          
-           
-                                                                          
-
-                           
 _GRAPH_W: int = 220
 _GRAPH_H: int = 90
 _GRAPH_MARGIN: int = 10
 
-                                                                 
 _HISTORY_LEN: int = 100
 
-                                    
 _FPS_WARN_THRESHOLD: float = 24.0
-_FPS_WARN_DURATION: float = 3.0            
+_FPS_WARN_DURATION: float = 3.0
 
-                          
-_CLR_WEBCAM: Tuple[int, int, int] = (0, 220, 0)            
-_CLR_INFER: Tuple[int, int, int] = (220, 140, 0)               
-_CLR_RENDER: Tuple[int, int, int] = (0, 0, 220)           
+_CLR_WEBCAM: Tuple[int, int, int] = (0, 220, 0)
+_CLR_INFER: Tuple[int, int, int] = (220, 140, 0)
+_CLR_RENDER: Tuple[int, int, int] = (0, 0, 220)
 _CLR_BG: Tuple[int, int, int] = (30, 30, 30)
 _CLR_GRID: Tuple[int, int, int] = (60, 60, 60)
 _CLR_TEXT: Tuple[int, int, int] = (200, 200, 200)
 _CLR_WARN: Tuple[int, int, int] = (0, 0, 255)
-
 
 class PerformanceMonitor:
     """Tracks per-subsystem frame timings and renders a live graph overlay."""
@@ -87,38 +77,28 @@ class PerformanceMonitor:
     def __init__(self, history_len: int = _HISTORY_LEN) -> None:
         self._history_len: int = history_len
 
-                                               
         self.webcam_ms: Deque[float] = deque(maxlen=history_len)
         self.inference_ms: Deque[float] = deque(maxlen=history_len)
         self.render_ms: Deque[float] = deque(maxlen=history_len)
         self.overlay_ms: Deque[float] = deque(maxlen=history_len)
 
-                                                              
         self._t_webcam: float = 0.0
         self._t_inference: float = 0.0
         self._t_render: float = 0.0
         self._t_overlay: float = 0.0
 
-        # Periodic summary counter
         self._frame_count: int = 0
         self._summary_interval: int = 200
 
-        # Graph update throttle: only re-draw the overlay image every N frames
         self._graph_update_interval: int = 3
         self._graph_frame_counter: int = 0
 
-                           
         self._low_fps_start: float = 0.0
         self._low_fps_warned: bool = False
 
-                                                                       
         self._overlay: np.ndarray = np.zeros(
             (_GRAPH_H + 30, _GRAPH_W, 3), dtype=np.uint8,
         )
-
-                                                                          
-                                                      
-                                                                          
 
     def begin_webcam(self) -> None:
         self._t_webcam = time.perf_counter()
@@ -148,10 +128,6 @@ class PerformanceMonitor:
         elapsed = (time.perf_counter() - self._t_overlay) * 1000.0
         self.overlay_ms.append(elapsed)
 
-                                                                          
-                    
-                                                                          
-
     def tick(self, dt: float) -> None:
         """Call once per frame with the frame delta-time in **seconds**.
 
@@ -161,7 +137,6 @@ class PerformanceMonitor:
         fps: float = 1.0 / dt if dt > 0 else 999.0
         now: float = time.perf_counter()
 
-        # Periodic performance summary
         self._frame_count += 1
         if self._frame_count % self._summary_interval == 0:
             avg_cam = sum(self.webcam_ms) / max(1, len(self.webcam_ms))
@@ -189,13 +164,9 @@ class PerformanceMonitor:
                     )
                     self._low_fps_warned = True
         else:
-                                           
+
             self._low_fps_start = 0.0
             self._low_fps_warned = False
-
-                                                                          
-                                  
-                                                                          
 
     @property
     def last_webcam_ms(self) -> float:
@@ -213,10 +184,6 @@ class PerformanceMonitor:
     def last_overlay_ms(self) -> float:
         return self.overlay_ms[-1] if self.overlay_ms else 0.0
 
-                                                                          
-                          
-                                                                          
-
     def draw_graph(self, frame: np.ndarray) -> None:
         """Paint a live timing graph in the **top-right** corner of *frame*.
 
@@ -230,13 +197,11 @@ class PerformanceMonitor:
         """
         h, w = frame.shape[:2]
 
-        # Only re-draw the overlay content every N frames
         self._graph_frame_counter += 1
         if self._graph_frame_counter >= self._graph_update_interval:
             self._graph_frame_counter = 0
             self._redraw_graph_overlay()
 
-                                                                      
         oh, ow = self._overlay.shape[:2]
         x1 = w - ow - _GRAPH_MARGIN
         y1 = _GRAPH_MARGIN
@@ -254,14 +219,13 @@ class PerformanceMonitor:
 
         gw, gh = _GRAPH_W, _GRAPH_H
 
-                                                 
         max_ms: float = max(
             max(self.webcam_ms, default=1.0),
             max(self.inference_ms, default=1.0),
             max(self.render_ms, default=1.0),
             5.0,
         )
-                                                  
+
         y_ceil: float = max(5.0, float(int(max_ms / 5.0 + 1) * 5))
 
         for grid_ms in range(0, int(y_ceil) + 1, 5):
@@ -269,7 +233,6 @@ class PerformanceMonitor:
             if 0 <= gy <= gh:
                 cv2.line(overlay, (0, gy), (gw, gy), _CLR_GRID, 1)
 
-                                             
         for series, colour in (
             (self.webcam_ms, _CLR_WEBCAM),
             (self.inference_ms, _CLR_INFER),
@@ -288,7 +251,6 @@ class PerformanceMonitor:
                 isClosed=False, color=colour, thickness=1, lineType=cv2.LINE_AA,
             )
 
-                                     
         row_y = gh + 12
         cv2.putText(overlay, f"Cam {self.last_webcam_ms:.1f}ms",
                      (4, row_y), cv2.FONT_HERSHEY_SIMPLEX, 0.32,
@@ -300,14 +262,9 @@ class PerformanceMonitor:
                      (152, row_y), cv2.FONT_HERSHEY_SIMPLEX, 0.32,
                      _CLR_RENDER, 1, cv2.LINE_AA)
 
-                      
         cv2.putText(overlay, f"{y_ceil:.0f}ms",
                      (gw - 38, 12), cv2.FONT_HERSHEY_SIMPLEX, 0.30,
                      _CLR_TEXT, 1, cv2.LINE_AA)
-
-                                                                          
-                    
-                                                                          
 
     def __repr__(self) -> str:
         return (

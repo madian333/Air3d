@@ -30,11 +30,6 @@ import numpy as np
 
 from src.geometry.mesh import Mesh
 
-
-                                                                          
-      
-                                                                          
-
 def create_cube(side_length: float = 1.0) -> Mesh:
     """Return a unit cube centred at the origin.
 
@@ -51,62 +46,51 @@ def create_cube(side_length: float = 1.0) -> Mesh:
     """
     h: float = side_length / 2.0
 
-                                                                        
-     
-                                                                          
-              
     vertices = np.array([
-                         
+
         [-h, -h,  h],
         [ h, -h,  h],
         [ h,  h,  h],
         [-h,  h,  h],
-                        
+
         [ h, -h, -h],
         [-h, -h, -h],
         [-h,  h, -h],
         [ h,  h, -h],
-                       
+
         [-h,  h,  h],
         [ h,  h,  h],
         [ h,  h, -h],
         [-h,  h, -h],
-                          
+
         [-h, -h, -h],
         [ h, -h, -h],
         [ h, -h,  h],
         [-h, -h,  h],
-                         
+
         [ h, -h,  h],
         [ h, -h, -h],
         [ h,  h, -h],
         [ h,  h,  h],
-                        
+
         [-h, -h, -h],
         [-h, -h,  h],
         [-h,  h,  h],
         [-h,  h, -h],
     ], dtype=np.float32)
 
-                                
     faces = np.array([
-        [ 0,  1,  2], [ 0,  2,  3],          
-        [ 4,  5,  6], [ 4,  6,  7],         
-        [ 8,  9, 10], [ 8, 10, 11],        
-        [12, 13, 14], [12, 14, 15],           
-        [16, 17, 18], [16, 18, 19],          
-        [20, 21, 22], [20, 22, 23],         
+        [ 0,  1,  2], [ 0,  2,  3],
+        [ 4,  5,  6], [ 4,  6,  7],
+        [ 8,  9, 10], [ 8, 10, 11],
+        [12, 13, 14], [12, 14, 15],
+        [16, 17, 18], [16, 18, 19],
+        [20, 21, 22], [20, 22, 23],
     ], dtype=np.uint32)
-             
 
     mesh = Mesh(vertices=vertices, faces=faces)
     mesh.compute_normals()
     return mesh
-
-
-                                                                          
-                    
-                                                                          
 
 def create_sphere(
     radius: float = 0.5,
@@ -135,30 +119,26 @@ def create_sphere(
     verts: list[list[float]] = []
     idxs: list[list[int]] = []
 
-                      
     for i in range(rings + 1):
-        phi: float = math.pi * i / rings         
+        phi: float = math.pi * i / rings
         sin_phi: float = math.sin(phi)
         cos_phi: float = math.cos(phi)
 
         for j in range(segments + 1):
-            theta: float = 2.0 * math.pi * j / segments          
+            theta: float = 2.0 * math.pi * j / segments
             x: float = radius * sin_phi * math.cos(theta)
             y: float = radius * cos_phi
             z: float = radius * sin_phi * math.sin(theta)
             verts.append([x, y, z])
 
-                                 
     stride: int = segments + 1
     for i in range(rings):
         for j in range(segments):
             first: int = i * stride + j
             second: int = first + stride
 
-                                        
-                        
             idxs.append([first, second, first + 1])
-                        
+
             idxs.append([first + 1, second, second + 1])
 
     vertices_arr = np.array(verts, dtype=np.float32)
@@ -167,11 +147,6 @@ def create_sphere(
     mesh = Mesh(vertices=vertices_arr, faces=faces_arr)
     mesh.compute_normals()
     return mesh
-
-
-                                                                          
-          
-                                                                          
 
 def create_cylinder(
     radius: float = 0.5,
@@ -198,15 +173,13 @@ def create_cylinder(
     verts: list[list[float]] = []
     idxs: list[list[int]] = []
 
-                                       
     for i in range(segments):
         theta = 2.0 * math.pi * i / segments
         x = radius * math.cos(theta)
         z = radius * math.sin(theta)
-        verts.append([x, -h2, z])               
-        verts.append([x, h2, z])             
+        verts.append([x, -h2, z])
+        verts.append([x, h2, z])
 
-                                          
     for i in range(segments):
         i0 = i * 2
         i1 = i * 2 + 1
@@ -215,7 +188,6 @@ def create_cylinder(
         idxs.append([i0, i2, i1])
         idxs.append([i1, i2, i3])
 
-                                       
     top_centre = len(verts)
     verts.append([0.0, h2, 0.0])
     for i in range(segments):
@@ -226,7 +198,6 @@ def create_cylinder(
         v_next = top_centre + 1 + (i + 1) % segments
         idxs.append([top_centre, v_curr, v_next])
 
-                                                            
     bot_centre = len(verts)
     verts.append([0.0, -h2, 0.0])
     for i in range(segments):
@@ -243,11 +214,6 @@ def create_cylinder(
     )
     mesh.compute_normals()
     return mesh
-
-
-                                                                          
-                       
-                                                                          
 
 def create_pyramid(
     base_size: float = 1.0,
@@ -268,27 +234,24 @@ def create_pyramid(
         A mesh with 4 side triangles and 2 base triangles.
     """
     h2 = base_size / 2.0
-    y_base = -height / 3.0                                   
-    y_apex = height - height / 3.0                      
+    y_base = -height / 3.0
+    y_apex = height - height / 3.0
 
-              
     vertices = np.array([
-                                
-        [-h2, y_base, -h2],                
-        [ h2, y_base, -h2],                 
-        [ h2, y_base,  h2],                  
-        [-h2, y_base,  h2],                 
-              
-        [0.0, y_apex, 0.0],     
-    ], dtype=np.float32)
-             
 
-                                          
+        [-h2, y_base, -h2],
+        [ h2, y_base, -h2],
+        [ h2, y_base,  h2],
+        [-h2, y_base,  h2],
+
+        [0.0, y_apex, 0.0],
+    ], dtype=np.float32)
+
     faces = np.array([
-                                               
+
         [0, 2, 1],
         [0, 3, 2],
-                    
+
         [0, 1, 4],
         [1, 2, 4],
         [2, 3, 4],
@@ -298,11 +261,6 @@ def create_pyramid(
     mesh = Mesh(vertices=vertices, faces=faces)
     mesh.compute_normals()
     return mesh
-
-
-                                                                          
-                         
-                                                                          
 
 def create_plane(
     width: float = 2.0,
@@ -328,7 +286,7 @@ def create_plane(
     """
     hw = width / 2.0
     hd = depth / 2.0
-    n = subdivisions + 1                     
+    n = subdivisions + 1
 
     verts: list[list[float]] = []
     for iz in range(n):

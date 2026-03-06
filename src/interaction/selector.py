@@ -46,11 +46,6 @@ import numpy as np
 from src.geometry.mesh import Mesh
 from src.renderer.camera_3d import Camera3D
 
-
-                                                                          
-                    
-                                                                          
-
 @dataclass(frozen=True, slots=True)
 class Ray:
     """An infinite ray defined by an origin and a unit direction vector.
@@ -65,11 +60,6 @@ class Ray:
 
     origin: np.ndarray
     direction: np.ndarray
-
-
-                                                                          
-                  
-                                                                          
 
 def get_ray_from_hand(
     hand_pos: np.ndarray,
@@ -103,15 +93,10 @@ def get_ray_from_hand(
     if length > 0.0:
         direction = direction / length
     else:
-                                                                  
+
         direction = np.array([0.0, 0.0, -1.0], dtype=np.float32)
 
     return Ray(origin=origin, direction=direction)
-
-
-                                                                          
-                 
-                                                                          
 
 class VertexSelector:
     """Stateless utility that finds the mesh vertex closest to a picking ray.
@@ -151,39 +136,30 @@ class VertexSelector:
             angular distance from the ray within *threshold*, or ``None``
             if no vertex qualifies.
         """
-        verts: np.ndarray = mesh.vertices                               
-        to_vert: np.ndarray = verts - ray.origin                        
+        verts: np.ndarray = mesh.vertices
+        to_vert: np.ndarray = verts - ray.origin
 
-                                                          
-        t: np.ndarray = to_vert @ ray.direction                       
+        t: np.ndarray = to_vert @ ray.direction
 
-                                                 
         closest: np.ndarray = (
-            ray.origin + t[:, np.newaxis] * ray.direction               
+            ray.origin + t[:, np.newaxis] * ray.direction
         )
 
-                                                                        
         distances: np.ndarray = np.linalg.norm(
-            verts - closest, axis=1,                                  
+            verts - closest, axis=1,
         )
 
-                                                    
         distances[t < 0.0] = np.inf
 
-                                          
-                                                                       
-                                                                      
-                                                      
-        to_vert_lengths: np.ndarray = np.linalg.norm(to_vert, axis=1)        
-                                                                   
-        safe_lengths = np.where(to_vert_lengths > 0.0, to_vert_lengths, 1.0)
-        to_vert_normalised: np.ndarray = to_vert / safe_lengths[:, np.newaxis]         
-        cos_angles: np.ndarray = to_vert_normalised @ ray.direction        
-                                                 
-        cos_angles = np.clip(cos_angles, -1.0, 1.0)
-        angular_distances: np.ndarray = np.arccos(cos_angles)                
+        to_vert_lengths: np.ndarray = np.linalg.norm(to_vert, axis=1)
 
-                                                                            
+        safe_lengths = np.where(to_vert_lengths > 0.0, to_vert_lengths, 1.0)
+        to_vert_normalised: np.ndarray = to_vert / safe_lengths[:, np.newaxis]
+        cos_angles: np.ndarray = to_vert_normalised @ ray.direction
+
+        cos_angles = np.clip(cos_angles, -1.0, 1.0)
+        angular_distances: np.ndarray = np.arccos(cos_angles)
+
         angular_distances[distances > threshold] = np.inf
         angular_distances[t < 0.0] = np.inf
         angular_distances[to_vert_lengths == 0.0] = np.inf
@@ -193,7 +169,6 @@ class VertexSelector:
             return min_idx
         return None
 
-                                                                         
     __call__ = find_nearest_vertex
 
     @staticmethod
@@ -232,15 +207,10 @@ class VertexSelector:
         """
         idx = VertexSelector.find_nearest_vertex(ray, mesh, threshold=threshold)
         if idx is not None:
-                                                      
+
             snapped = mesh.vertices[idx].astype(np.float32).copy()
             return snapped, idx
         return np.asarray(cursor_pos, dtype=np.float32), None
-
-
-                                                                          
-               
-                                                                          
 
 def snap_to_grid(
     position: np.ndarray,
@@ -265,11 +235,6 @@ def snap_to_grid(
         ``(3,)`` float32 snapped position.
     """
     return np.round(np.asarray(position, dtype=np.float32) / size) * size
-
-
-                                                                          
-                                   
-                                                                          
 
 class FaceSelector:
     """Pick the nearest triangle face to a cursor position.
@@ -307,20 +272,17 @@ class FaceSelector:
         if len(mesh.faces) == 0:
             return None
 
-                                               
         ones = np.ones((len(mesh.vertices), 1), dtype=np.float32)
-        hom = np.hstack([mesh.vertices, ones])          
-        world_verts = (model_matrix @ hom.T).T[:, :3]          
+        hom = np.hstack([mesh.vertices, ones])
+        world_verts = (model_matrix @ hom.T).T[:, :3]
 
-                              
-        v0 = world_verts[mesh.faces[:, 0]]          
+        v0 = world_verts[mesh.faces[:, 0]]
         v1 = world_verts[mesh.faces[:, 1]]
         v2 = world_verts[mesh.faces[:, 2]]
-        centres = (v0 + v1 + v2) / 3.0          
+        centres = (v0 + v1 + v2) / 3.0
 
-                                            
         diffs = centres - np.asarray(cursor_world, dtype=np.float32)
-        dists = np.linalg.norm(diffs, axis=1)        
+        dists = np.linalg.norm(diffs, axis=1)
 
         min_idx = int(np.argmin(dists))
         if dists[min_idx] <= threshold:
@@ -361,7 +323,6 @@ class FaceSelector:
 
         cursor = np.asarray(cursor_world, dtype=np.float32)
 
-                              
         edge_set: set[tuple[int, int]] = set()
         for face in mesh.faces:
             for i in range(3):
@@ -378,18 +339,17 @@ class FaceSelector:
                 best_edge = (a, b)
 
         return best_edge
-    
 
 class ObjectSelector:
     """Selects the nearest object based on Euclidean distance to the cursor."""
-    
+
     def __init__(self) -> None:
         pass
 
     def update(
-        self, 
-        cursor_pos: np.ndarray, 
-        objects: Any, 
+        self,
+        cursor_pos: np.ndarray,
+        objects: Any,
         threshold: float = 1.0
     ) -> Optional[int]:
         """
@@ -397,18 +357,17 @@ class ObjectSelector:
         """
         nearest_id = None
         min_dist = threshold
-        
-                                         
+
         obj_iter = objects.values() if isinstance(objects, dict) else objects
-        
+
         for obj in obj_iter:
-                                                                   
+
             pos = getattr(obj, 'display_position', getattr(obj, 'position', None))
             if pos is None: continue
-            
+
             dist = float(np.linalg.norm(pos - cursor_pos))
             if dist < min_dist:
                 min_dist = dist
                 nearest_id = obj.id
-                
+
         return nearest_id

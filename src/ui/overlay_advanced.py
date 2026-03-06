@@ -17,11 +17,6 @@ from src.gestures.classifier import Gesture
 from src.interaction.state_machine import InteractionState
 from src.interaction.tools import AppMode, PrimitiveType, ToolMode
 
-
-                                                                          
-                                        
-                                                                          
-
 _DARK_BG       = (18, 18, 28)
 _PANEL_BG      = (25, 28, 40)
 _GLASS_BG      = (35, 38, 55)
@@ -77,11 +72,6 @@ _AXIS_COLORS = {
     'diagonal_b':  (200, 100, 255),
 }
 
-
-                                                                          
-                 
-                                                                          
-
 def _blend_rect(frame, x1, y1, x2, y2, color, alpha):
     x1, y1 = max(0, int(x1)), max(0, int(y1))
     x2, y2 = min(frame.shape[1]-1, int(x2)), min(frame.shape[0]-1, int(y2))
@@ -91,15 +81,16 @@ def _blend_rect(frame, x1, y1, x2, y2, color, alpha):
     bg = np.full_like(roi, color)
     cv2.addWeighted(bg, alpha, roi, 1.0 - alpha, 0, dst=roi)
 
-
 def _glow_text(frame, text, pos, scale, color, thickness=1, glow_r=2):
     gc = tuple(max(0, int(c * 0.30)) for c in color)
-    # Single shadow pass instead of 8 surrounding glow passes — ~77% fewer putText calls.
-    cv2.putText(frame, text, (pos[0]+glow_r, pos[1]+glow_r),
-                cv2.FONT_HERSHEY_SIMPLEX, scale, gc, thickness+1, cv2.LINE_AA)
+    for dx in (-glow_r, 0, glow_r):
+        for dy in (-glow_r, 0, glow_r):
+            if dx == 0 and dy == 0:
+                continue
+            cv2.putText(frame, text, (pos[0]+dx, pos[1]+dy),
+                        cv2.FONT_HERSHEY_SIMPLEX, scale, gc, thickness+1, cv2.LINE_AA)
     cv2.putText(frame, text, pos, cv2.FONT_HERSHEY_SIMPLEX,
                 scale, color, thickness, cv2.LINE_AA)
-
 
 def _corner_rect(frame, x1, y1, x2, y2, color, thickness=1, clen=12):
     segs = [
@@ -112,18 +103,11 @@ def _corner_rect(frame, x1, y1, x2, y2, color, thickness=1, clen=12):
         cv2.line(frame, p0, p1, color, thickness, cv2.LINE_AA)
         cv2.line(frame, p1, p2, color, thickness, cv2.LINE_AA)
 
-
 def _scanlines(frame, x1, y1, x2, y2, alpha=0.06):
-    # Stride 8 instead of 4 — half the iterations, barely visible difference.
-    for y in range(int(y1), min(int(y2), frame.shape[0]), 8):
+    for y in range(int(y1), min(int(y2), frame.shape[0]), 4):
         roi = frame[y:min(y+1, int(y2)), int(x1):int(x2)]
         if roi.size > 0:
             cv2.addWeighted(np.zeros_like(roi), alpha, roi, 1.0-alpha, 0, dst=roi)
-
-
-                                                                          
-             
-                                                                          
 
 class AdvancedHUD:
     """Draws the premium tool-mode toolbar and context panels."""
@@ -163,13 +147,9 @@ class AdvancedHUD:
             self._draw_focus_banner(frame, fw, fh, t)
             self._draw_focus_axis_panel(frame, fw, fh, focus_axis, t)
 
-                                                                          
-
     def _draw_vignette(self, frame, fw, fh):
         _blend_rect(frame, 0, 0, fw, 38, _DARK_BG, 0.50)
         _blend_rect(frame, 0, fh - self._BAR_H - 8, fw, fh, _DARK_BG, 0.60)
-
-                                                                          
 
     def _draw_app_mode_badge(self, frame, fw, fh, app_mode, t):
         color = _APP_MODE_COLORS.get(app_mode, _WHITE)
@@ -181,7 +161,6 @@ class AdvancedHUD:
         _blend_rect(frame, px, py, px+pill_w, py+pill_h, _DARK_BG, 0.82)
         _blend_rect(frame, px+2, py+2, px+pill_w-2, py+pill_h-2, _GLASS_BG, 0.65)
 
-                         
         cv2.rectangle(frame, (px, py), (px+3, py+pill_h), color, cv2.FILLED)
 
         _glow_text(frame, label, (px+10, py+pill_h-7), 0.56, color, 2, 2)
@@ -195,8 +174,6 @@ class AdvancedHUD:
         cv2.putText(frame, "Both\xd74 toggle",
                     (px, py+pill_h+13), cv2.FONT_HERSHEY_SIMPLEX,
                     0.27, _WHITE_DIM, 1, cv2.LINE_AA)
-
-                                                                          
 
     def _draw_toolbar(self, frame, fw, fh, active, app_mode, t):
         modes = list(ToolMode)
@@ -252,8 +229,6 @@ class AdvancedHUD:
 
         _corner_rect(frame, xs, yt, xs+total_w, fh-2, (55, 75, 110), 1, 10)
 
-                                                                          
-
     def _draw_state_line(self, frame, fw, fh, state, mode, app_mode, gesture, t):
         x, py = 10, 200
         app_color = _APP_MODE_COLORS.get(app_mode, _WHITE)
@@ -269,8 +244,6 @@ class AdvancedHUD:
         else:
             _glow_text(frame, f"EDIT/{mode.name}  \xbb  {state.name}", (x, py+22), 0.44, mode_color, 1, 1)
 
-                                                                          
-
     def _draw_stats_chip(self, frame, fw, fh, selected_id, num_objects, tverts, tfaces):
         x, y = 10, 248
         sel = f"#{selected_id}" if selected_id is not None else "\u2014"
@@ -284,8 +257,6 @@ class AdvancedHUD:
                         cv2.FONT_HERSHEY_SIMPLEX, 0.35, col, 1, cv2.LINE_AA)
             tw = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.35, 1)[0][0]
             ox += tw + 12
-
-                                                                          
 
     def _draw_focus_banner(self, frame, fw, fh, t):
         pulse = 0.5 + 0.5 * math.sin(t * 6.0)
@@ -306,8 +277,6 @@ class AdvancedHUD:
         cv2.line(frame, (tx-pad, ty+pad), (tx+tw+pad, ty+pad), bc, 1)
 
         _glow_text(frame, label, (tx, ty), 0.50, _CYAN, 2, 2)
-
-                                                                          
 
     def _draw_focus_axis_panel(self, frame, fw, fh, active_axis, t):
         pulse = 0.5 + 0.5 * math.sin(t * 4.0)
@@ -374,8 +343,6 @@ class AdvancedHUD:
                 cv2.line(frame, (lcx-dx, lcy-dy), (lcx+dx, lcy+dy),
                          tuple(max(0, int(c*0.22)) for c in color), 1, cv2.LINE_AA)
 
-                                                                          
-
     def _draw_build_panel(self, frame, fw, fh, active_prim, t):
         prims = list(PrimitiveType)
         panel_w = 136
@@ -418,8 +385,6 @@ class AdvancedHUD:
                 cv2.putText(frame, f"  {name}", (px+14, ry),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.36,
                             tuple(int(c*0.34) for c in bc), 1, cv2.LINE_AA)
-
-                                                                          
 
     @staticmethod
     def draw_gesture_guide(frame: np.ndarray) -> None:
@@ -489,9 +454,6 @@ class AdvancedHUD:
                             cv2.FONT_HERSHEY_SIMPLEX, 0.30, _WHITE_DIM, 1, cv2.LINE_AA)
                 oy += row_h
             oy += 6
-                                                                          
-                                
-                                                                          
 
     _HAND_BONES_BOX = [
         (0,1),(1,2),(2,3),(3,4),
@@ -508,22 +470,20 @@ class AdvancedHUD:
         13:3,14:3,15:3,16:3,
         17:4,18:4,19:4,20:4,
     }
-                                                              
-                                                       
-    _FINGER_BGRs = [
-        (255, 200,  80),                            
-        (255, 140,  40),                            
-        (220,  80, 160),                             
-        (180,  50, 220),                           
-        (140,  30, 255),                            
-    ]
-                                                                
-    _BOX_BG      = ( 8,  10,  22)                    
-    _BOX_SURFACE = (14,  18,  36)                                  
 
-                                
-    _L_TINT = (255, 180,  80)                             
-    _R_TINT = (255, 120,  40)                            
+    _FINGER_BGRs = [
+        (255, 200,  80),
+        (255, 140,  40),
+        (220,  80, 160),
+        (180,  50, 220),
+        (140,  30, 255),
+    ]
+
+    _BOX_BG      = ( 8,  10,  22)
+    _BOX_SURFACE = (14,  18,  36)
+
+    _L_TINT = (255, 180,  80)
+    _R_TINT = (255, 120,  40)
 
     def draw_hand_boxes(
         self,
@@ -532,7 +492,7 @@ class AdvancedHUD:
         right_hand,
         gesture_left: "Gesture" = None,
         gesture_right: "Gesture" = None,
-                                                                         
+
         focus_active: bool = False,
         tool_mode: "ToolMode" = None,
     ) -> None:
@@ -547,21 +507,17 @@ class AdvancedHUD:
         PAD = 10
         bar_top = fh - self._BAR_H - 2
 
-                                        
         ly = bar_top - BOX_H - PAD
-        ry = ly                       
+        ry = ly
 
-                             
         lx = PAD
 
-                                                                                      
-                                                           
         panel_active = (
             focus_active
             or (tool_mode is not None and tool_mode is ToolMode.BUILD)
         )
         if panel_active:
-                                                                                     
+
             rx = fw - BOX_W - (202 + 12 + PAD + 8)
         else:
             rx = fw - BOX_W - PAD
@@ -576,20 +532,14 @@ class AdvancedHUD:
         t = time.perf_counter()
         pulse = 0.55 + 0.45 * math.sin(t * 3.5)
 
-                                      
-                                                                      
-                                                                                   
-                                                       
-        
         _blend_rect(frame, bx, by, bx+bw, by+bh, self._BOX_BG, 0.98)
-        _blend_rect(frame, bx+3, by+3, bx+bw-3, by+bh-3, self._BOX_SURFACE, 0.90)        
+        _blend_rect(frame, bx+3, by+3, bx+bw-3, by+bh-3, self._BOX_SURFACE, 0.90)
         _scanlines(frame, bx, by, bx+bw, by+bh, 0.03)
 
-                        
         if hand is not None:
             border_pulse = tuple(int(c * (0.50 + 0.45*pulse)) for c in tint_color)
             cv2.rectangle(frame, (bx, by), (bx+bw-1, by+bh-1), border_pulse, 2)
-                               
+
             cv2.rectangle(frame, (bx+3, by+3), (bx+bw-4, by+bh-4),
                           tuple(int(c*0.22) for c in tint_color), 1)
         else:
@@ -599,17 +549,15 @@ class AdvancedHUD:
                      tuple(min(255,int(c*1.1)) for c in tint_color) if hand else (32,38,60),
                      2, 10)
 
-                              
         _blend_rect(frame, bx, by, bx+bw, by+18, tint_color, 0.18)
         cv2.line(frame, (bx, by+18), (bx+bw, by+18),
                  tuple(int(c*0.35) for c in tint_color), 1)
-                                   
+
         cv2.rectangle(frame, (bx, by), (bx+3, by+18), tint_color, cv2.FILLED)
         cv2.putText(frame, label, (bx+8, by+13),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.32,
                     tuple(min(255,int(c*1.1)) for c in tint_color), 1, cv2.LINE_AA)
 
-                                              
         _blend_rect(frame, bx, by+bh-18, bx+bw, by+bh, self._BOX_BG, 0.92)
         cv2.line(frame, (bx, by+bh-18), (bx+bw, by+bh-18),
                  tuple(int(c*0.28) for c in tint_color), 1)
@@ -632,7 +580,6 @@ class AdvancedHUD:
             self._draw_ghost_hand(frame, bx, by, bw, bh)
             return
 
-                                                                                 
         lms = hand
         xs = [lm.nx for lm in lms]
         ys = [lm.ny for lm in lms]
@@ -641,7 +588,6 @@ class AdvancedHUD:
         rng_x = max(mx_x - mn_x, 0.001)
         rng_y = max(mx_y - mn_y, 0.001)
 
-                                                                  
         inner_x1 = bx + 10
         inner_y1 = by + 22
         inner_x2 = bx + bw - 10
@@ -663,7 +609,6 @@ class AdvancedHUD:
 
         pts = [lm_to_px(lm) for lm in lms]
 
-                                                  
         for a, b in self._HAND_BONES_BOX:
             fa = self._LM_FINGER.get(a, 0)
             fb = self._LM_FINGER.get(b, 0)
@@ -673,24 +618,23 @@ class AdvancedHUD:
             core  = tuple(min(255, int(v * pulse))        for v in avg)
             glow  = tuple(min(255, int(v * 0.28))         for v in avg)
             mid   = tuple(min(255, int(v * 0.55 * pulse)) for v in avg)
-                                         
+
             cv2.line(frame, pts[a], pts[b], glow, 5, cv2.LINE_AA)
-                      
+
             cv2.line(frame, pts[a], pts[b], mid, 3, cv2.LINE_AA)
-                              
+
             cv2.line(frame, pts[a], pts[b], core, 1, cv2.LINE_AA)
 
-                     
         for i, pt in enumerate(pts):
             fg = self._LM_FINGER.get(i, 0)
             c  = self._FINGER_BGRs[fg]
             cp = tuple(min(255, int(v * pulse)) for v in c)
             glow_j = tuple(int(v * 0.22) for v in c)
-                       
+
             cv2.circle(frame, pt, 6, glow_j, -1, cv2.LINE_AA)
-                        
+
             cv2.circle(frame, pt, 3, cp,     -1, cv2.LINE_AA)
-                                              
+
             if i in (4, 8, 12, 16, 20):
                 cv2.circle(frame, pt, 2, (200, 220, 255), -1, cv2.LINE_AA)
                 cv2.circle(frame, pt, 1, (255, 255, 255), -1, cv2.LINE_AA)
@@ -706,6 +650,6 @@ class AdvancedHUD:
             cv2.line(frame, (cx, cy+14), (cx+ox, cy+oy), dim, 1, cv2.LINE_AA)
             cv2.circle(frame, (cx+ox, cy+oy), 2, bright_dim, -1)
         cv2.circle(frame, (cx, cy+14), 4, dim, 1)
-                                 
+
         cv2.putText(frame, "- - -", (cx-14, cy+4),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.26, dim, 1, cv2.LINE_AA)

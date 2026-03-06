@@ -204,9 +204,6 @@ void main() {
     FragColor = vec4(vColor, 1.0);
 }
 """
-                                                                          
-                                                           
-                                                                          
 
 _GHOST_VERT_SRC: str = """
 #version 330 core
@@ -255,10 +252,6 @@ void main()
     FragColor     = vec4(result, uAlpha);
 }
 """
-
-                                                                          
-                                                                  
-                                                                          
 
 _XRAY_VERT_SRC: str = """
 #version 330 core
@@ -314,24 +307,12 @@ void main()
 }
 """
 
-                                                                          
-                                                                     
-                                                                          
-
-                                                                          
-                                   
-                                                                          
-
 @runtime_checkable
 class Mesh(Protocol):
     vao: int
     count: int
     @property
     def mode(self) -> int: ...
-    
-                                                                          
-          
-                                                                          
 
 class Renderer:
     """GLFW window + OpenGL 3.3 core-profile renderer."""
@@ -351,32 +332,25 @@ class Renderer:
         self._window: Any | None = None
         self._shader_program: int = 0
 
-                                  
         self._bg_shader: int = 0
         self._bg_vao: int = 0
         self._bg_vbo: int = 0
         self._bg_tex: int = 0
         self._bg_tex_allocated: bool = False
 
-                                
         self._vh_shader: int = 0
         self._vh_vao: int = 0
         self._vh_vbo: int = 0
         self._vh_vert_count: int = 0
 
-                                           
         self._ghost_shader: int = 0
 
-                            
         self._xray_shader: int = 0
 
-                                
         self._blueprint_shader: int = 0
 
-                          
         self._pbr_shader: int = 0
 
-                                         
         self._holo_line_shader: int = 0
         self._holo_joint_shader: int = 0
         self._holo_line_vao: int = 0
@@ -386,31 +360,21 @@ class Renderer:
         self._holo_joint_vbo: int = 0
         self._holo_joint_count: int = 0
 
-                               
         self._particle_shader: int = 0
         self._particle_vao: int = 0
         self._particle_vbo: int = 0
         self._particle_count: int = 0
 
-                            
         self._render_mode: RenderMode = RenderMode.BLUEPRINT
 
-                          
         self._light_dir: tuple[float, float, float] = (0.5, 1.0, 0.8)
         self._light_color: tuple[float, float, float] = (1.0, 1.0, 1.0)
         self._object_color: tuple[float, float, float] = (0.6, 0.7, 0.9)
 
-                                                              
         self._ov_tex: int = 0
         self._ov_tex_allocated: bool = False
 
-        # Uniform location cache: {(program, name): location}
-        # Populated lazily, avoids 50+ glGetUniformLocation calls/frame.
         self._uloc_cache: dict[tuple[int, str], int] = {}
-
-                                                                          
-               
-                                                                          
 
     def start(self) -> None:
         """Initialise GLFW, create a window, compile shaders and set up the
@@ -437,34 +401,27 @@ class Renderer:
         glClearColor(*self._bg)
         glViewport(0, 0, self._width, self._height)
 
-                                 
         self._shader_program = self._build_shader_program(
             VERTEX_SHADER_SRC, FRAGMENT_SHADER_SRC,
         )
 
-                                                   
         self._init_background_quad()
 
-                                               
         self._vh_shader = self._build_shader_program(_VH_VERT_SRC, _VH_FRAG_SRC)
         self._init_vertex_highlight_buffers()
 
-                                                 
         self._ghost_shader = self._build_shader_program(
             _GHOST_VERT_SRC, _GHOST_FRAG_SRC,
         )
 
-                              
         self._xray_shader = self._build_shader_program(
             _XRAY_VERT_SRC, _XRAY_FRAG_SRC,
         )
 
-                                  
         self._blueprint_shader = self._build_shader_program(
             _BLUEPRINT_VERT_SRC, _BLUEPRINT_FRAG_SRC,
         )
 
-                            
         from src.renderer.effects import (
             PBR_VERTEX_SRC, PBR_FRAGMENT_SRC,
             HOLO_LINE_VERT_SRC, HOLO_LINE_FRAG_SRC,
@@ -474,7 +431,6 @@ class Renderer:
             PBR_VERTEX_SRC, PBR_FRAGMENT_SRC,
         )
 
-                                          
         self._holo_line_shader = self._build_shader_program(
             HOLO_LINE_VERT_SRC, HOLO_LINE_FRAG_SRC,
         )
@@ -484,8 +440,6 @@ class Renderer:
         self._init_holo_buffers()
         self._init_particle_buffers()
 
-        # Enable VSync — caps FPS to monitor refresh rate (typically 60).
-        # Prevents screen tearing and keeps frame pacing smooth.
         glfw.swap_interval(1)
 
     def should_close(self) -> bool:
@@ -520,10 +474,6 @@ class Renderer:
             self._window = None
         glfw.terminate()
 
-                                                                          
-                   
-                                                                          
-
     def prepare_frame(self) -> None:
         """Clear the colour and depth buffers — call once per frame."""
         glfw.poll_events()
@@ -533,10 +483,6 @@ class Renderer:
         """Swap the front/back buffers — call once per frame after drawing."""
         if self._window is not None:
             glfw.swap_buffers(self._window)
-
-                                                                          
-                                         
-                                                                          
 
     def draw_background(self, bgr_frame: np.ndarray) -> None:
         """Render *bgr_frame* as a fullscreen background behind the 3-D scene.
@@ -551,28 +497,25 @@ class Renderer:
         """
         h, w = bgr_frame.shape[:2]
 
-        # The background quad UVs are already flipped (V=1 at bottom,
-        # V=0 at top), so we upload the frame directly — no cv2.flip needed.
-        upload_data: np.ndarray = bgr_frame
+        upload_data: np.ndarray = cv2.flip(bgr_frame, 0)
 
         glActiveTexture(GL_TEXTURE0)
         glBindTexture(GL_TEXTURE_2D, self._bg_tex)
 
         if not self._bg_tex_allocated:
-                                                        
+
             glTexImage2D(
                 GL_TEXTURE_2D, 0, GL_RGB, w, h, 0,
                 GL_BGR, GL_UNSIGNED_BYTE, upload_data,
             )
             self._bg_tex_allocated = True
         else:
-                                                       
+
             glTexSubImage2D(
                 GL_TEXTURE_2D, 0, 0, 0, w, h,
                 GL_BGR, GL_UNSIGNED_BYTE, upload_data,
             )
 
-                                                           
         glDisable(GL_DEPTH_TEST)
         glUseProgram(self._bg_shader)
         loc = self._get_uloc(self._bg_shader, "uBgTexture")
@@ -585,7 +528,6 @@ class Renderer:
         glUseProgram(0)
         glEnable(GL_DEPTH_TEST)
 
-                                                                  
         glClear(GL_DEPTH_BUFFER_BIT)
 
     def draw_overlay(self, bgra_frame: np.ndarray) -> None:
@@ -602,11 +544,8 @@ class Renderer:
             Pixels with alpha == 0 are fully transparent.
         """
         h, w = bgra_frame.shape[:2]
-        # Quad UVs handle the vertical flip, so upload directly.
-        # Skip np.ascontiguousarray when already contiguous (common case).
-        upload_ov: np.ndarray = bgra_frame if bgra_frame.flags['C_CONTIGUOUS'] else np.ascontiguousarray(bgra_frame)
+        flipped: np.ndarray = np.ascontiguousarray(cv2.flip(bgra_frame, 0))
 
-                                           
         if self._ov_tex == 0:
             self._ov_tex = int(glGenTextures(1))
             glBindTexture(GL_TEXTURE_2D, self._ov_tex)
@@ -620,16 +559,15 @@ class Renderer:
         if not self._ov_tex_allocated:
             glTexImage2D(
                 GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0,
-                GL_BGRA, GL_UNSIGNED_BYTE, upload_ov,
+                GL_BGRA, GL_UNSIGNED_BYTE, flipped,
             )
             self._ov_tex_allocated = True
         else:
             glTexSubImage2D(
                 GL_TEXTURE_2D, 0, 0, 0, w, h,
-                GL_BGRA, GL_UNSIGNED_BYTE, upload_ov,
+                GL_BGRA, GL_UNSIGNED_BYTE, flipped,
             )
 
-                                                       
         glDisable(GL_DEPTH_TEST)
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
@@ -649,15 +587,6 @@ class Renderer:
         glDisable(GL_BLEND)
         glEnable(GL_DEPTH_TEST)
 
-
-                                                                          
-                        
-                                                                          
-
-                                                                          
-                         
-                                                                          
-
     @property
     def render_mode(self) -> RenderMode:
         """The current visual style."""
@@ -673,10 +602,6 @@ class Renderer:
         idx = modes.index(self._render_mode)
         self._render_mode = modes[(idx + 1) % len(modes)]
         return self._render_mode
-
-                                                                          
-                                                      
-                                                                          
 
     def render_mesh(
         self,
@@ -733,7 +658,6 @@ class Renderer:
             )
             return
 
-                                                                  
         if self._render_mode is RenderMode.WIREFRAME:
             glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)
 
@@ -760,7 +684,6 @@ class Renderer:
 
         glUseProgram(0)
 
-                                                
         if self._render_mode is RenderMode.WIREFRAME:
             glPolygonMode(GL_FRONT_AND_BACK, GL_FILL)
 
@@ -796,7 +719,6 @@ class Renderer:
         loc_lc = self._get_uloc(self._xray_shader, "uLightColor")
         glUniform3f(loc_lc, *self._light_color)
 
-                                     
         if camera_position is not None:
             loc_cp = self._get_uloc(self._xray_shader, "uCameraPos")
             glUniform3f(loc_cp, float(camera_position[0]),
@@ -816,10 +738,6 @@ class Renderer:
 
         glUseProgram(0)
         glDisable(GL_BLEND)
-
-                                                                          
-                                                                
-                                                                          
 
     def _render_mesh_blueprint(
         self,
@@ -851,18 +769,17 @@ class Renderer:
         """
         color: tuple[float, float, float] = object_color or self._object_color
 
-                                                          
         state: int = highlight_state if highlight_state > 0 else (2 if is_selected else 0)
-                                                                           
+
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glEnable(GL_DEPTH_TEST)
-                                                                 
+
         from OpenGL.GL import GL_CULL_FACE
         glDisable(GL_CULL_FACE)
-                                                    
+
         from OpenGL.GL import glDepthMask, GL_FALSE as _GL_FALSE, GL_TRUE as _GL_TRUE
-        glDepthMask(_GL_FALSE)                                           
+        glDepthMask(_GL_FALSE)
 
         glUseProgram(self._blueprint_shader)
 
@@ -882,11 +799,10 @@ class Renderer:
         loc_fp = self._get_uloc(self._blueprint_shader, "uFresnelPower")
         glUniform1f(loc_fp, fresnel_power)
 
-                                                                  
         loc_state = self._get_uloc(self._blueprint_shader, "uState")
         if loc_state != -1:
             glUniform1f(loc_state, float(state))
-                                                                                   
+
         loc_sel = self._get_uloc(self._blueprint_shader, "uSelected")
         if loc_sel != -1:
             glUniform1f(loc_sel, 1.0 if state >= 2 else 0.0)
@@ -903,7 +819,6 @@ class Renderer:
             glEnable(GL_CULL_FACE)
             glDisable(GL_BLEND)
             return
-        # Drain any stale GL errors so they don't get blamed on glDrawElements
         while glGetError() != GL_NO_ERROR:
             pass
         glBindVertexArray(mesh.vao)
@@ -911,7 +826,6 @@ class Renderer:
         try:
             glDrawElements(draw_mode, mesh.count, GL_UNSIGNED_INT, ctypes.c_void_p(0))
         except Exception:
-            # Recovery: re-upload the mesh and retry once
             glBindVertexArray(0)
             while glGetError() != GL_NO_ERROR:
                 pass
@@ -931,12 +845,11 @@ class Renderer:
         glBindVertexArray(0)
         glUseProgram(0)
 
-        glDepthMask(_GL_TRUE)                        
-        glEnable(GL_CULL_FACE)                                   
+        glDepthMask(_GL_TRUE)
+        glEnable(GL_CULL_FACE)
 
-                                                                           
         glDisable(GL_BLEND)
-                                                                         
+
         from OpenGL.GL import glEnable as _glEnable, glDisable as _glDisable
         from OpenGL.GL import GL_POLYGON_OFFSET_LINE, glPolygonOffset
         _glEnable(GL_POLYGON_OFFSET_LINE)
@@ -954,23 +867,22 @@ class Renderer:
         loc_lc2 = self._get_uloc(self._shader_program, "uLightColor")
         glUniform3f(loc_lc2, *self._light_color)
         loc_oc2 = self._get_uloc(self._shader_program, "uObjectColor")
-                                    
-                                                                                          
+
         if state >= 3:
-            wf_color = (0.6, 1.0, 0.2)                             
+            wf_color = (0.6, 1.0, 0.2)
         elif state == 2:
-            wf_color = (1.0, 0.50, 0.05)                           
+            wf_color = (1.0, 0.50, 0.05)
         elif state == 1:
-            wf_color = (1.0, 0.20, 0.15)                         
+            wf_color = (1.0, 0.20, 0.15)
         else:
-            wf_color = wire_color                               
+            wf_color = wire_color
         glUniform3f(loc_oc2, *wf_color)
 
         glBindVertexArray(mesh.vao)
         try:
             glDrawElements(draw_mode, mesh.count, GL_UNSIGNED_INT, ctypes.c_void_p(0))
         except Exception:
-            pass  # wireframe pass is cosmetic — safe to skip on error
+            pass
         glBindVertexArray(0)
 
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL)
@@ -978,7 +890,6 @@ class Renderer:
         _glDisable(GL_POLYGON_OFFSET_LINE)
         glUseProgram(0)
 
-                                                                           
         if hasattr(mesh, 'vertices'):
             self.render_vertex_highlights(
                 mesh, model, view, projection,
@@ -986,10 +897,6 @@ class Renderer:
                 default_color=vertex_color,
                 point_size=vertex_point_size,
             )
-
-                                                                          
-                                        
-                                                                          
 
     def render_ghost_mesh(
         self,
@@ -1024,19 +931,16 @@ class Renderer:
 
         glUseProgram(self._ghost_shader)
 
-                  
         for name, mat in (("uModel", model), ("uView", view), ("uProjection", projection)):
             loc = self._get_uloc(self._ghost_shader, name)
             if loc != -1:
                 glUniformMatrix4fv(loc, 1, GL_TRUE, mat)
 
-                  
         loc_ld = self._get_uloc(self._ghost_shader, "uLightDir")
         glUniform3f(loc_ld, *self._light_dir)
         loc_lc = self._get_uloc(self._ghost_shader, "uLightColor")
         glUniform3f(loc_lc, *self._light_color)
 
-                        
         loc_oc = self._get_uloc(self._ghost_shader, "uObjectColor")
         glUniform3f(loc_oc, *object_color)
         loc_a = self._get_uloc(self._ghost_shader, "uAlpha")
@@ -1049,10 +953,6 @@ class Renderer:
 
         glUseProgram(0)
         glDisable(GL_BLEND)
-
-                                                                          
-                                             
-                                                                          
 
     def render_vertex_highlights(
         self,
@@ -1086,23 +986,21 @@ class Renderer:
         point_size :
             On-screen size in pixels for each point sprite.
         """
-        verts: np.ndarray = mesh.vertices          
+        verts: np.ndarray = mesh.vertices
         n: int = len(verts)
 
-                                                         
         colors = np.tile(
             np.array(default_color, dtype=np.float32), (n, 1),
-        )          
+        )
         if selected_index is not None and 0 <= selected_index < n:
             colors[selected_index] = selected_color
 
-        data: np.ndarray = np.hstack([verts, colors]).astype(np.float32)          
+        data: np.ndarray = np.hstack([verts, colors]).astype(np.float32)
 
-                                                            
         glBindVertexArray(self._vh_vao)
         glBindBuffer(GL_ARRAY_BUFFER, self._vh_vbo)
         if n != self._vh_vert_count:
-                        
+
             glBufferData(GL_ARRAY_BUFFER, data.nbytes, data, GL_DYNAMIC_DRAW)
             self._vh_vert_count = n
         else:
@@ -1111,7 +1009,6 @@ class Renderer:
         glEnable(GL_PROGRAM_POINT_SIZE)
         glUseProgram(self._vh_shader)
 
-                  
         loc_m = self._get_uloc(self._vh_shader, "uModel")
         if loc_m != -1:
             glUniformMatrix4fv(loc_m, 1, GL_TRUE, model)
@@ -1131,10 +1028,6 @@ class Renderer:
         glUseProgram(0)
         glDisable(GL_PROGRAM_POINT_SIZE)
 
-                                                                          
-                            
-                                                                          
-
     def set_light_direction(self, x: float, y: float, z: float) -> None:
         self._light_dir = (x, y, z)
 
@@ -1144,23 +1037,15 @@ class Renderer:
     def set_default_object_color(self, r: float, g: float, b: float) -> None:
         self._object_color = (r, g, b)
 
-                                                                          
-                                                 
-                                                                          
-
     def _init_background_quad(self) -> None:
         """Create the shader, VAO, VBO and texture used for the BG video."""
         self._bg_shader = self._build_shader_program(_BG_VERT_SRC, _BG_FRAG_SRC)
 
-        # UV quad with V-axis flipped: V=1 at bottom, V=0 at top.
-        # This matches the top-left origin of OpenCV images and eliminates
-        # the costly per-frame cv2.flip(frame, 0) that was previously needed.
         quad = np.array([
-            #  x      y     u    v
-            -1.0, -1.0,  0.0,  1.0,
-            +1.0, -1.0,  1.0,  1.0,
-            -1.0, +1.0,  0.0,  0.0,
-            +1.0, +1.0,  1.0,  0.0,
+            -1.0, -1.0,  0.0,  0.0,
+            +1.0, -1.0,  1.0,  0.0,
+            -1.0, +1.0,  0.0,  1.0,
+            +1.0, +1.0,  1.0,  1.0,
         ], dtype=np.float32)
 
         self._bg_vao = int(glGenVertexArrays(1))
@@ -1170,7 +1055,7 @@ class Renderer:
         glBindBuffer(GL_ARRAY_BUFFER, self._bg_vbo)
         glBufferData(GL_ARRAY_BUFFER, quad.nbytes, quad, GL_STATIC_DRAW)
 
-        stride = 4 * 4                      
+        stride = 4 * 4
         glVertexAttribPointer(0, 2, GL_FLOAT, False, stride, ctypes.c_void_p(0))
         glEnableVertexAttribArray(0)
         glVertexAttribPointer(1, 2, GL_FLOAT, False, stride, ctypes.c_void_p(2 * 4))
@@ -1178,7 +1063,6 @@ class Renderer:
 
         glBindVertexArray(0)
 
-                                                               
         self._bg_tex = int(glGenTextures(1))
         glBindTexture(GL_TEXTURE_2D, self._bg_tex)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
@@ -1200,10 +1084,6 @@ class Renderer:
             self._bg_shader = 0
         self._bg_tex_allocated = False
 
-                                                                          
-                                                          
-                                                                          
-
     def _init_vertex_highlight_buffers(self) -> None:
         """Create a VAO + dynamic VBO for vertex highlight points."""
         self._vh_vao = int(glGenVertexArrays(1))
@@ -1212,13 +1092,11 @@ class Renderer:
         glBindVertexArray(self._vh_vao)
         glBindBuffer(GL_ARRAY_BUFFER, self._vh_vbo)
 
-        stride = 6 * 4                                
+        stride = 6 * 4
 
-                                     
         glVertexAttribPointer(0, 3, GL_FLOAT, False, stride, ctypes.c_void_p(0))
         glEnableVertexAttribArray(0)
 
-                                  
         glVertexAttribPointer(1, 3, GL_FLOAT, False, stride, ctypes.c_void_p(3 * 4))
         glEnableVertexAttribArray(1)
 
@@ -1236,10 +1114,6 @@ class Renderer:
             glDeleteProgram(self._vh_shader)
             self._vh_shader = 0
         self._vh_vert_count = 0
-
-                                                                          
-                                   
-                                                                          
 
     @staticmethod
     def _compile_shader(source: str, shader_type: int) -> int:
@@ -1269,10 +1143,6 @@ class Renderer:
         glDeleteShader(frag)
         return program
 
-                                                                          
-                                       
-                                                                          
-
     def _set_mat4(self, name: str, mat: np.ndarray) -> None:
         loc: int = self._get_uloc(self._shader_program, name)
         if loc != -1:
@@ -1287,17 +1157,9 @@ class Renderer:
             self._uloc_cache[key] = loc
         return loc
 
-                                                                          
-                               
-                                                                          
-
     @staticmethod
     def _framebuffer_resize_cb(_window: Any, width: int, height: int) -> None:
         glViewport(0, 0, width, height)
-
-                                                                          
-                   
-                                                                          
 
     def _render_mesh_pbr(
         self,
@@ -1334,7 +1196,6 @@ class Renderer:
             glUniform3f(loc_cp, float(camera_position[0]),
                         float(camera_position[1]), float(camera_position[2]))
 
-                             
         loc = self._get_uloc(self._pbr_shader, "uMetallic")
         if loc != -1: glUniform1f(loc, metallic)
         loc = self._get_uloc(self._pbr_shader, "uRoughness")
@@ -1344,11 +1205,10 @@ class Renderer:
         loc = self._get_uloc(self._pbr_shader, "uBloomIntensity")
         if loc != -1: glUniform1f(loc, bloom_intensity)
 
-                             
         loc = self._get_uloc(self._pbr_shader, "uAmbientTop")
-        if loc != -1: glUniform3f(loc, 0.5, 0.6, 0.8)            
+        if loc != -1: glUniform3f(loc, 0.5, 0.6, 0.8)
         loc = self._get_uloc(self._pbr_shader, "uAmbientBottom")
-        if loc != -1: glUniform3f(loc, 0.15, 0.12, 0.1)               
+        if loc != -1: glUniform3f(loc, 0.15, 0.12, 0.1)
 
         glBindVertexArray(mesh.vao)
         draw_mode: int = getattr(mesh, "mode", GL_TRIANGLES)
@@ -1356,15 +1216,10 @@ class Renderer:
         glBindVertexArray(0)
         glUseProgram(0)
 
-                                                                          
-                                               
-                                                                          
-
     def _init_holo_buffers(self) -> None:
         """Allocate VAOs/VBOs for holographic hand lines and joints."""
-        stride = 6 * 4                                
+        stride = 6 * 4
 
-               
         self._holo_line_vao = int(glGenVertexArrays(1))
         self._holo_line_vbo = int(glGenBuffers(1))
         glBindVertexArray(self._holo_line_vao)
@@ -1375,7 +1230,6 @@ class Renderer:
         glEnableVertexAttribArray(1)
         glBindVertexArray(0)
 
-                
         self._holo_joint_vao = int(glGenVertexArrays(1))
         self._holo_joint_vbo = int(glGenBuffers(1))
         glBindVertexArray(self._holo_joint_vao)
@@ -1418,7 +1272,6 @@ class Renderer:
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glDisable(GL_DEPTH_TEST)
 
-                       
         if line_data is not None and len(line_data) > 0:
             n_line_verts = len(line_data)
             flat = line_data.astype(np.float32)
@@ -1439,7 +1292,6 @@ class Renderer:
             loc_g = self._get_uloc(self._holo_line_shader, "uGlowPulse")
             if loc_g != -1: glUniform1f(loc_g, glow_pulse)
 
-                                                                
             from OpenGL.GL import glLineWidth
             glLineWidth(2.5)
             glDrawArrays(GL_LINES, 0, n_line_verts)
@@ -1448,7 +1300,6 @@ class Renderer:
             glBindVertexArray(0)
             glUseProgram(0)
 
-                        
         if joint_data is not None and len(joint_data) > 0:
             n_joints = len(joint_data)
             flat = joint_data.astype(np.float32)
@@ -1481,10 +1332,6 @@ class Renderer:
         glEnable(GL_DEPTH_TEST)
         glDisable(GL_BLEND)
 
-                                                                          
-                               
-                                                                          
-
     def _init_particle_buffers(self) -> None:
         """Allocate VAO/VBO for particle point sprites."""
         self._particle_vao = int(glGenVertexArrays(1))
@@ -1493,8 +1340,6 @@ class Renderer:
         glBindVertexArray(self._particle_vao)
         glBindBuffer(GL_ARRAY_BUFFER, self._particle_vbo)
 
-                                                           
-                                                 
         stride = 6 * 4
         glVertexAttribPointer(0, 3, GL_FLOAT, False, stride, ctypes.c_void_p(0))
         glEnableVertexAttribArray(0)
@@ -1529,12 +1374,12 @@ class Renderer:
             return
 
         n = len(render_data)
-                                                                     
+
         data = render_data[:, :6].astype(np.float32)
         avg_size = float(np.mean(render_data[:, 6])) if render_data.shape[1] > 6 else point_size
 
         glEnable(GL_BLEND)
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE)                              
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE)
         glDisable(GL_DEPTH_TEST)
         glEnable(GL_PROGRAM_POINT_SIZE)
 
@@ -1547,7 +1392,6 @@ class Renderer:
         else:
             glBufferSubData(GL_ARRAY_BUFFER, 0, data.nbytes, data)
 
-                                                                               
         glUseProgram(self._vh_shader)
         ident = np.eye(4, dtype=np.float32)
         loc_m = self._get_uloc(self._vh_shader, "uModel")
@@ -1557,9 +1401,6 @@ class Renderer:
         loc_p = self._get_uloc(self._vh_shader, "uProjection")
         if loc_p != -1: glUniformMatrix4fv(loc_p, 1, GL_TRUE, projection)
         loc_ps = self._get_uloc(self._vh_shader, "uPointSize")
-                                                
-                                    
-                                                                          
 
     def render_snap_highlight(
         self,
@@ -1581,10 +1422,6 @@ class Renderer:
             object_color=highlight_color,
             alpha=actual_alpha,
         )
-
-                                                                          
-                             
-                                                                          
 
     def __enter__(self) -> Renderer:
         self.start()

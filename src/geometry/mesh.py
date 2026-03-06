@@ -47,26 +47,19 @@ class Mesh:
         )
         self.count = indices.size
         usage = GL_DYNAMIC_DRAW if dynamic else GL_STATIC_DRAW
-        # --- allocate names if first upload ---------------------------------
         if not self.vao:
             self.vao = int(glGenVertexArrays(1))
         if not self._vbo:
             self._vbo = int(glGenBuffers(1))
         if not self._ebo:
             self._ebo = int(glGenBuffers(1))
-        # --- upload VBO + EBO inside the VAO --------------------------------
         glBindVertexArray(self.vao)
         glBindBuffer(GL_ARRAY_BUFFER, self._vbo)
         glBufferData(GL_ARRAY_BUFFER, interleaved.nbytes, interleaved, usage)
-        # Vertex attribute layout (position + normal, stride 24)
         glVertexAttribPointer(0, 3, GL_FLOAT, False, 24, ctypes.c_void_p(0))
         glEnableVertexAttribArray(0)
         glVertexAttribPointer(1, 3, GL_FLOAT, False, 24, ctypes.c_void_p(12))
         glEnableVertexAttribArray(1)
-        # EBO *must* be bound last so it stays recorded in the VAO.
-        # On some drivers, binding the EBO before setting attrib pointers
-        # can cause the EBO association to be lost when the VBO is re-bound
-        # internally by glVertexAttribPointer.
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, self._ebo)
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.nbytes, indices, usage)
         glBindVertexArray(0)

@@ -18,11 +18,6 @@ from typing import List, Optional, Tuple
 
 import numpy as np
 
-
-                                                                          
-                      
-                                                                          
-
 class ShapeHint(Enum):
     """Rough geometric classification of a mesh for snap behaviour."""
     CUBE = auto()
@@ -31,7 +26,6 @@ class ShapeHint(Enum):
     SPHERE = auto()
     PLANE = auto()
     UNKNOWN = auto()
-
 
 def classify_shape(vertices: np.ndarray, faces: np.ndarray) -> ShapeHint:
     """Heuristic shape classification based on vertex distribution."""
@@ -49,22 +43,18 @@ def classify_shape(vertices: np.ndarray, faces: np.ndarray) -> ShapeHint:
 
     aspect = min_extent / max_extent if max_extent > 0 else 1.0
 
-                                       
     if aspect < 0.05:
         return ShapeHint.PLANE
 
-                                                      
     if n_verts > 100 and aspect > 0.85:
         return ShapeHint.SPHERE
 
-                                                                      
     sorted_bbox = sorted(bbox)
     if 30 < n_verts < 200:
         ratio_01 = sorted_bbox[0] / sorted_bbox[1] if sorted_bbox[1] > 1e-6 else 0
         if ratio_01 > 0.8:
             return ShapeHint.CYLINDER
 
-                                                       
     if n_verts < 30:
         centre = vertices.mean(axis=0)
         dists = np.linalg.norm(vertices - centre, axis=1)
@@ -76,11 +66,6 @@ def classify_shape(vertices: np.ndarray, faces: np.ndarray) -> ShapeHint:
         return ShapeHint.CUBE
 
     return ShapeHint.UNKNOWN
-
-
-                                                                          
-             
-                                                                          
 
 @dataclass
 class SnapResult:
@@ -94,24 +79,14 @@ class SnapResult:
     source_shape: ShapeHint = ShapeHint.UNKNOWN
     target_shape: ShapeHint = ShapeHint.UNKNOWN
 
-
-                                                                          
-                          
-                                                                          
-
 _FACE_DIRS = [
-    np.array([1, 0, 0], dtype=np.float32),          
-    np.array([-1, 0, 0], dtype=np.float32),         
-    np.array([0, 1, 0], dtype=np.float32),          
-    np.array([0, -1, 0], dtype=np.float32),         
-    np.array([0, 0, 1], dtype=np.float32),          
-    np.array([0, 0, -1], dtype=np.float32),         
+    np.array([1, 0, 0], dtype=np.float32),
+    np.array([-1, 0, 0], dtype=np.float32),
+    np.array([0, 1, 0], dtype=np.float32),
+    np.array([0, -1, 0], dtype=np.float32),
+    np.array([0, 0, 1], dtype=np.float32),
+    np.array([0, 0, -1], dtype=np.float32),
 ]
-
-
-                                                                          
-            
-                                                                          
 
 class SnapEngine:
     """Evaluates magnetic snapping between objects."""
@@ -154,12 +129,10 @@ class SnapEngine:
         result.in_range = True
         result.strength = max(0.0, 1.0 - dist / self.magnetic_range)
 
-                                   
         t_min = target_verts.min(axis=0) * target_scale + target_pos
         t_max = target_verts.max(axis=0) * target_scale + target_pos
         t_centre = (t_min + t_max) / 2.0
 
-                                               
         s_min = source_verts.min(axis=0)
         s_max = source_verts.max(axis=0)
         s_half = (s_max - s_min) / 2.0
@@ -171,7 +144,6 @@ class SnapEngine:
             result.snap_normal = np.array([0, 1, 0], dtype=np.float32)
             return result
 
-                                                             
         delta = cursor_pos - t_centre
         abs_delta = np.abs(delta)
         axis = int(np.argmax(abs_delta))
@@ -180,14 +152,13 @@ class SnapEngine:
         result.target_face_idx = face_idx
         result.snap_normal = _FACE_DIRS[face_idx].copy()
 
-                                                                          
         offset = self.compute_flush_offset(
             source_verts=source_verts,
             target_verts=target_verts,
             face_index=face_idx,
             source_shape=result.source_shape,
         )
-                                                                     
+
         snap_pos = target_pos + offset * target_scale
         result.snap_position = snap_pos.astype(np.float32)
         return result
@@ -240,8 +211,6 @@ class SnapEngine:
 
         offset = np.zeros(3, dtype=np.float32)
 
-        # Scale ratio: how much bigger/smaller is source relative to target
-        # in local mesh units.  Used to align centroids on non-snap axes.
         scale_ratio = source_scale / target_scale if target_scale > 1e-9 else 1.0
 
         if source_shape == ShapeHint.SPHERE:
@@ -270,24 +239,12 @@ class SnapEngine:
                     offset[ax] = a_cen[ax] - b_cen[ax]
 
         else:
-            # CUBE / UNKNOWN: flush face-to-face.
-            # On the snap axis: align the touching faces.
             if sign > 0:
                 offset[axis] = a_max[axis] - b_min[axis]
             else:
                 offset[axis] = a_min[axis] - b_max[axis]
-            # On the other two axes: align geometric centres, correcting for
-            # the scale difference so faces meet perfectly centred.
             for ax in range(3):
                 if ax != axis:
-                    # a_cen is in target local space; b_cen is in source local
-                    # space.  After scaling both to world space:
-                    #   world_a_cen[ax] = target_pos[ax] + a_cen[ax]*target_scale
-                    #   world_b_cen[ax] = target_pos[ax] + offset[ax]*target_scale
-                    #                     + b_cen[ax]*source_scale  (after apply)
-                    # For them to match:
-                    #   offset[ax]*target_scale = a_cen[ax]*target_scale - b_cen[ax]*source_scale
-                    #   offset[ax] = a_cen[ax] - b_cen[ax] * scale_ratio
                     offset[ax] = float(a_cen[ax]) - float(b_cen[ax]) * scale_ratio
 
         return offset.astype(np.float32)
@@ -301,11 +258,6 @@ class SnapEngine:
         a_cen = (target_verts.min(axis=0) + target_verts.max(axis=0)) / 2.0
         b_cen = (source_verts.min(axis=0) + source_verts.max(axis=0)) / 2.0
         return (a_cen - b_cen).astype(np.float32)
-
-
-                                                                          
-                               
-                                                                          
 
 @dataclass
 class SnapFeedback:

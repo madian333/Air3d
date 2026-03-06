@@ -49,17 +49,11 @@ import numpy as np
 from src.gestures.classifier import Gesture, GestureClassifier
 from src.hand_tracking.detector import HandDetector, HandLandmarks, Landmark
 
-                                                      
 _WRIST: int = 0
 _INDEX_MCP: int = 5
 _PINKY_MCP: int = 17
 _INDEX_TIP: int = 8
 _MIDDLE_MCP: int = 9
-
-
-                                                                          
-             
-                                                                          
 
 def apply_translation(
     model: np.ndarray,
@@ -86,15 +80,9 @@ def apply_translation(
     t[2, 3] = d[2]
     return (t @ model).astype(np.float32)
 
-
-                                                                          
-                                
-                                                                          
-
 def _normalize(v: np.ndarray) -> np.ndarray:
     n: float = float(np.linalg.norm(v))
     return v / n if n > 1e-8 else v
-
 
 def palm_rotation_matrix(hand: HandLandmarks) -> np.ndarray:
     """Derive a 4×4 rotation matrix from the palm's orientation.
@@ -122,17 +110,14 @@ def palm_rotation_matrix(hand: HandLandmarks) -> np.ndarray:
     idx_mcp: Landmark = hand[_INDEX_MCP]
     pnk_mcp: Landmark = hand[_PINKY_MCP]
 
-                                                                           
     w = np.array([wrist.gl_x, wrist.gl_y, wrist.gl_z], dtype=np.float32)
     i = np.array([idx_mcp.gl_x, idx_mcp.gl_y, idx_mcp.gl_z], dtype=np.float32)
     p = np.array([pnk_mcp.gl_x, pnk_mcp.gl_y, pnk_mcp.gl_z], dtype=np.float32)
 
-                       
-    tangent: np.ndarray = _normalize(i - w)                      
-    bitangent: np.ndarray = _normalize(p - w)                     
+    tangent: np.ndarray = _normalize(i - w)
+    bitangent: np.ndarray = _normalize(p - w)
     normal: np.ndarray = _normalize(np.cross(tangent, bitangent))
 
-                                                                    
     bitangent = _normalize(np.cross(normal, tangent))
     tangent = _normalize(np.cross(bitangent, normal))
 
@@ -141,7 +126,6 @@ def palm_rotation_matrix(hand: HandLandmarks) -> np.ndarray:
     rot[1, 0:3] = bitangent
     rot[2, 0:3] = normal
     return rot
-
 
 def apply_rotation(
     model: np.ndarray,
@@ -162,16 +146,11 @@ def apply_rotation(
         The rotated 4×4 model matrix.
     """
     rot: np.ndarray = palm_rotation_matrix(hand)
-                                                                       
+
     translation = model[0:3, 3].copy()
     rotated = rot @ model
     rotated[0:3, 3] = translation
     return rotated.astype(np.float32)
-
-
-                                                                          
-                                                   
-                                                                          
 
 def wrist_middle_finger_angle(hand: HandLandmarks) -> float:
     """Compute the 2-D angle (radians) of the wrist → middle-finger-MCP line.
@@ -196,7 +175,6 @@ def wrist_middle_finger_angle(hand: HandLandmarks) -> float:
     dx: float = mid_mcp.gl_x - wrist.gl_x
     dy: float = mid_mcp.gl_y - wrist.gl_y
     return math.atan2(dy, dx)
-
 
 def apply_pinch_rotation(
     model: np.ndarray,
@@ -223,7 +201,6 @@ def apply_pinch_rotation(
     """
     angle: float = wrist_middle_finger_angle(hand)
 
-                                    
     c: float = math.cos(angle)
     s: float = math.sin(angle)
     rot = np.eye(4, dtype=np.float32)
@@ -232,16 +209,10 @@ def apply_pinch_rotation(
     rot[1, 0] = s
     rot[1, 1] = c
 
-                                   
     translation = model[0:3, 3].copy()
     rotated = rot @ model
     rotated[0:3, 3] = translation
     return rotated.astype(np.float32)
-
-
-                                                                          
-                        
-                                                                          
 
 class TwoHandScaler:
     """Track inter-hand distance to compute a uniform scale factor.
@@ -304,7 +275,7 @@ class TwoHandScaler:
         current_dist: float = HandDetector.get_distance(tip_a, tip_b, use_pixel=True)
 
         if self._initial_dist is None:
-                                             
+
             self._initial_dist = current_dist if current_dist > 1e-3 else 1.0
             return 1.0
 
@@ -318,11 +289,6 @@ class TwoHandScaler:
     def __repr__(self) -> str:
         active: str = "active" if self._initial_dist is not None else "idle"
         return f"TwoHandScaler({active}, range=[{self._min}, {self._max}])"
-
-
-                                                                          
-                                                              
-                                                                          
 
 def build_model_matrix(
     position: np.ndarray | Tuple[float, float, float],
@@ -361,18 +327,11 @@ def build_model_matrix(
 
     return (t @ r @ s).astype(np.float32)
 
-
-                                                                          
-                             
-                                                                          
-
-                                                                             
 _FOCUS_CENTRE: np.ndarray = np.array([0.0, 0.0, -1.5], dtype=np.float32)
-                                                                      
-_FOCUS_SCALE_BOOST: float = 1.35
-                                                                                    
-_FOCUS_ENTER_SPEED: float = 0.12
 
+_FOCUS_SCALE_BOOST: float = 1.35
+
+_FOCUS_ENTER_SPEED: float = 0.12
 
 class FocusTransform:
     """Manages the smooth entry/exit animation and locked position for Focus Mode.
@@ -409,14 +368,10 @@ class FocusTransform:
         self._scale_boost: float = scale_boost
         self._enter_speed: float = enter_speed
 
-        self._pre_focus_pos: Optional[np.ndarray] = None                        
-        self._pre_focus_scale: float = 1.0                                       
+        self._pre_focus_pos: Optional[np.ndarray] = None
+        self._pre_focus_scale: float = 1.0
         self._active: bool = False
-        self._current_pos: Optional[np.ndarray] = None                        
-
-                                                                          
-               
-                                                                          
+        self._current_pos: Optional[np.ndarray] = None
 
     def enter(self, model: np.ndarray) -> None:
         """Record the object's current state before entering Focus Mode.
@@ -426,9 +381,9 @@ class FocusTransform:
         model :
             The object's current 4×4 model matrix.
         """
-                                                             
+
         self._pre_focus_pos = model[0:3, 3].copy()
-                                                                  
+
         sx = float(np.linalg.norm(model[0:3, 0]))
         sy = float(np.linalg.norm(model[0:3, 1]))
         self._pre_focus_scale = (sx + sy) * 0.5
@@ -455,7 +410,6 @@ class FocusTransform:
         restored = model.copy()
         restored[0:3, 3] = self._pre_focus_pos
 
-                                                               
         for col in range(3):
             col_len = float(np.linalg.norm(restored[0:3, col]))
             if col_len > 1e-8:
@@ -466,10 +420,6 @@ class FocusTransform:
         self._active = False
         self._current_pos = None
         return restored.astype(np.float32)
-
-                                                                          
-                           
-                                                                          
 
     def apply(
         self,
@@ -500,7 +450,6 @@ class FocusTransform:
         if not self._active or self._current_pos is None:
             return model
 
-                                         
         alpha: float = min(1.0, self._enter_speed * (1.0 + dt * 60.0) * 0.5)
         self._current_pos = (
             self._current_pos + alpha * (self._centre - self._current_pos)
@@ -508,7 +457,6 @@ class FocusTransform:
 
         boosted_scale: float = self._pre_focus_scale * self._scale_boost
 
-                                        
         t = np.eye(4, dtype=np.float32)
         t[0, 3] = self._current_pos[0]
         t[1, 3] = self._current_pos[1]
@@ -520,10 +468,6 @@ class FocusTransform:
         s[2, 2] = boosted_scale
 
         return (t @ rotation @ s).astype(np.float32)
-
-                                                                          
-                
-                                                                          
 
     @property
     def is_active(self) -> bool:

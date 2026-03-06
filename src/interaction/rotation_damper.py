@@ -28,11 +28,6 @@ from typing import Optional, Tuple
 
 import numpy as np
 
-
-                                                                          
-                                            
-                                                                          
-
 def _mat3_to_quat(m: np.ndarray) -> np.ndarray:
     """Convert a 3×3 rotation matrix to a unit quaternion ``(w, x, y, z)``."""
     r = m[:3, :3] if m.shape[0] >= 4 else m
@@ -67,7 +62,6 @@ def _mat3_to_quat(m: np.ndarray) -> np.ndarray:
     n = np.linalg.norm(q)
     return (q / n).astype(np.float32) if n > 1e-8 else np.array([1, 0, 0, 0], dtype=np.float32)
 
-
 def _quat_to_mat4(q: np.ndarray) -> np.ndarray:
     """Convert a unit quaternion ``(w, x, y, z)`` to a 4×4 rotation matrix."""
     w, x, y, z = float(q[0]), float(q[1]), float(q[2]), float(q[3])
@@ -83,12 +77,10 @@ def _quat_to_mat4(q: np.ndarray) -> np.ndarray:
     m[2, 2] = 1 - 2 * (x * x + y * y)
     return m
 
-
 def _quat_slerp(q0: np.ndarray, q1: np.ndarray, t: float) -> np.ndarray:
     """Spherical linear interpolation between two unit quaternions."""
     dot = float(np.dot(q0, q1))
 
-                          
     if dot < 0.0:
         q1 = -q1
         dot = -dot
@@ -96,7 +88,7 @@ def _quat_slerp(q0: np.ndarray, q1: np.ndarray, t: float) -> np.ndarray:
     dot = min(dot, 1.0)
 
     if dot > 0.9995:
-                                                   
+
         result = q0 + t * (q1 - q0)
         n = np.linalg.norm(result)
         return (result / n).astype(np.float32) if n > 1e-8 else q0
@@ -113,7 +105,6 @@ def _quat_slerp(q0: np.ndarray, q1: np.ndarray, t: float) -> np.ndarray:
     n = np.linalg.norm(result)
     return (result / n).astype(np.float32) if n > 1e-8 else q0
 
-
 def _quat_multiply(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """Hamilton product of two quaternions (w, x, y, z)."""
     aw, ax, ay, az = float(a[0]), float(a[1]), float(a[2]), float(a[3])
@@ -125,21 +116,14 @@ def _quat_multiply(a: np.ndarray, b: np.ndarray) -> np.ndarray:
         aw * bz + ax * by - ay * bx + az * bw,
     ], dtype=np.float32)
 
-
 def _quat_conjugate(q: np.ndarray) -> np.ndarray:
     """Return the conjugate (inverse for unit quaternions)."""
     return np.array([q[0], -q[1], -q[2], -q[3]], dtype=np.float32)
-
 
 def _quat_angle(q: np.ndarray) -> float:
     """Return the rotation angle (radians) of a unit quaternion."""
     w = min(1.0, max(-1.0, float(q[0])))
     return 2.0 * math.acos(abs(w))
-
-
-                                                                          
-                
-                                                                          
 
 class RotationDamper:
     """Provides physically-weighted rotation smoothing with momentum.
@@ -172,10 +156,9 @@ class RotationDamper:
         self.dead_zone_rad = dead_zone_rad
         self.max_angular_speed = max_angular_speed
 
-                        
         self._current_quat: np.ndarray = np.array([1, 0, 0, 0], dtype=np.float32)
         self._prev_target_quat: Optional[np.ndarray] = None
-        self._angular_velocity: np.ndarray = np.array([0, 0, 0], dtype=np.float32)                
+        self._angular_velocity: np.ndarray = np.array([0, 0, 0], dtype=np.float32)
         self._initialized: bool = False
 
     def reset(self) -> None:
@@ -212,7 +195,6 @@ class RotationDamper:
         if dt <= 0:
             dt = 1e-3
 
-                                                                     
         if not self._initialized:
             if current_rotation is not None:
                 self._current_quat = _mat3_to_quat(current_rotation)
@@ -221,34 +203,29 @@ class RotationDamper:
         if target_rotation is not None:
             target_quat = _mat3_to_quat(target_rotation)
 
-                                  
             if float(np.dot(self._current_quat, target_quat)) < 0:
                 target_quat = -target_quat
 
-                                   
             delta_angle = _quat_angle(
                 _quat_multiply(_quat_conjugate(self._current_quat), target_quat)
             )
 
-                                              
             if delta_angle < self.dead_zone_rad:
-                                   
+
                 self._apply_momentum(dt)
                 return _quat_to_mat4(self._current_quat)
 
-                                                  
             effective_t = min(1.0, self.sensitivity * (1.0 + dt * 60.0) * 0.5)
             new_quat = _quat_slerp(self._current_quat, target_quat, effective_t)
 
-                                                   
             if self._prev_target_quat is not None and dt > 1e-6:
                 delta_q = _quat_multiply(
                     _quat_conjugate(self._prev_target_quat), target_quat
                 )
                 angle = _quat_angle(delta_q)
-                                     
+
                 speed = min(angle / dt, self.max_angular_speed)
-                                          
+
                 axis = np.array([delta_q[1], delta_q[2], delta_q[3]], dtype=np.float32)
                 axis_len = float(np.linalg.norm(axis))
                 if axis_len > 1e-8:
@@ -261,7 +238,7 @@ class RotationDamper:
             self._current_quat = new_quat
 
         else:
-                                                       
+
             self._apply_momentum(dt)
 
         return _quat_to_mat4(self._current_quat)
@@ -276,7 +253,6 @@ class RotationDamper:
         axis = self._angular_velocity / speed
         angle = speed * dt
 
-                                                         
         half = angle * 0.5
         s = math.sin(half)
         delta_q = np.array([
@@ -288,7 +264,6 @@ class RotationDamper:
         if n > 1e-8:
             self._current_quat = (self._current_quat / n).astype(np.float32)
 
-               
         decay = self.momentum_decay ** (dt * 60.0)
         self._angular_velocity = (self._angular_velocity * decay).astype(np.float32)
 
@@ -305,24 +280,14 @@ class RotationDamper:
             f"angular_speed={speed:.2f} rad/s)"
         )
 
-
-                                                                          
-                     
-                                                                          
-
-                                                                
-                                                                        
-                                                   
 _FOCUS_AXES: dict[str, np.ndarray] = {
-    'horizontal':  np.array([0.0, 1.0, 0.0], dtype=np.float32),           
-    'vertical':    np.array([1.0, 0.0, 0.0], dtype=np.float32),             
-    'diagonal_a':  np.array([0.7071, 0.7071, 0.0], dtype=np.float32),       
-    'diagonal_b':  np.array([0.7071, -0.7071, 0.0], dtype=np.float32),       
+    'horizontal':  np.array([0.0, 1.0, 0.0], dtype=np.float32),
+    'vertical':    np.array([1.0, 0.0, 0.0], dtype=np.float32),
+    'diagonal_a':  np.array([0.7071, 0.7071, 0.0], dtype=np.float32),
+    'diagonal_b':  np.array([0.7071, -0.7071, 0.0], dtype=np.float32),
 }
 
-                                                                         
-_FOCUS_SENSITIVITY: float = math.pi * 2.5                               
-
+_FOCUS_SENSITIVITY: float = math.pi * 2.5
 
 class FocusModeController:
     """Axis-locked rotation for Focus Mode.
@@ -369,10 +334,6 @@ class FocusModeController:
         self._prev_hand: Optional[Tuple[float, float]] = None
         self._active: bool = False
 
-                                                                          
-               
-                                                                          
-
     def enter(self, current_rotation: Optional[np.ndarray] = None) -> None:
         """Called once when FOCUS mode is activated.
 
@@ -394,10 +355,6 @@ class FocusModeController:
         """Called when leaving FOCUS mode."""
         self._prev_hand = None
         self._active = False
-
-                                                                          
-                      
-                                                                          
 
     def update(
         self,
@@ -436,13 +393,11 @@ class FocusModeController:
             dx: float = hand_x - px
             dy: float = hand_y - py
 
-                                                                               
-                                                             
             projection: float = dx * float(axis_vec[0]) + dy * float(axis_vec[1])
             angle: float = projection * self.sensitivity
 
             if abs(angle) > 1e-5:
-                                                                             
+
                 half: float = angle * 0.5
                 s: float = math.sin(half)
                 delta_q = np.array([
@@ -452,14 +407,13 @@ class FocusModeController:
                     axis_vec[2] * s,
                 ], dtype=np.float32)
                 self._target_quat = _quat_multiply(delta_q, self._target_quat)
-                                              
+
                 n: float = float(np.linalg.norm(self._target_quat))
                 if n > 1e-8:
                     self._target_quat = (self._target_quat / n).astype(np.float32)
 
         self._prev_hand = (hand_x, hand_y)
 
-                                                    
         effective_t: float = min(1.0, self.smoothing * (1.0 + dt * 60.0) * 0.5)
         if float(np.dot(self._current_quat, self._target_quat)) < 0:
             self._target_quat = -self._target_quat
@@ -468,10 +422,6 @@ class FocusModeController:
         )
 
         return _quat_to_mat4(self._current_quat)
-
-                                                                          
-                
-                                                                          
 
     @property
     def current_matrix(self) -> np.ndarray:

@@ -27,7 +27,6 @@ import numpy as np
 
 from src.utils.config import settings
 
-
 class WebcamStream:
     """
     Non-blocking webcam capture using a background reader thread.
@@ -66,10 +65,6 @@ class WebcamStream:
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
 
-                                                                          
-                      
-                                                                          
-
     def start(self) -> "WebcamStream":
         """
         Open the capture device and start the background reader thread.
@@ -80,28 +75,24 @@ class WebcamStream:
             stream = WebcamStream().start()
         """
         if self._thread is not None and self._thread.is_alive():
-            return self                   
+            return self
 
-        # Use DirectShow backend on Windows for better compatibility
         if hasattr(cv2, 'CAP_DSHOW'):
             self._cap = cv2.VideoCapture(self._index, cv2.CAP_DSHOW)
         else:
             self._cap = cv2.VideoCapture(self._index)
-            
+
         if not self._cap.isOpened():
             raise RuntimeError(
                 f"Cannot open capture device at index {self._index}. "
                 "Check that the camera is connected and not in use."
             )
 
-        # Set buffer size to 1 to minimize latency (critical for hand tracking)
         self._cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-                                                                               
+
         self._cap.set(cv2.CAP_PROP_FRAME_WIDTH, self._width)
         self._cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self._height)
 
-                                                                        
-                                               
         self._grabbed, frame = self._cap.read()
         if self._grabbed and frame is not None:
             with self._lock:
@@ -141,10 +132,6 @@ class WebcamStream:
             self._cap.release()
             self._cap = None
 
-                                                                          
-                         
-                                                                          
-
     def get_frame_aspect_ratio(self) -> float:
         """
         Return the aspect ratio (width / height) of the actual captured frames.
@@ -178,10 +165,6 @@ class WebcamStream:
         """``True`` while the background reader thread is alive."""
         return self._thread is not None and self._thread.is_alive()
 
-                                                                          
-              
-                                                                          
-
     def _reader(self) -> None:
         """Background thread target: pull frames as fast as the device allows."""
         while not self._stop_event.is_set():
@@ -192,10 +175,6 @@ class WebcamStream:
                 with self._lock:
                     self._grabbed = grabbed
                     self._frame = frame
-
-                                                                          
-                             
-                                                                          
 
     def __enter__(self) -> "WebcamStream":
         return self.start()

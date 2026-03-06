@@ -34,11 +34,6 @@ from typing import Optional, Tuple
 import cv2
 import numpy as np
 
-
-                                                                          
-                    
-                                                                          
-
 def world_to_screen(
     world_pos: np.ndarray,
     view: np.ndarray,
@@ -62,42 +57,28 @@ def world_to_screen(
     vp_w, vp_h :
         Viewport dimensions in pixels.
     """
-                             
+
     p = np.array([*world_pos, 1.0], dtype=np.float32)
 
-                       
     clip = proj @ view @ p
     w = clip[3]
 
-                                
     if w <= 0.001:
         return None
 
-                        
     ndc_x = clip[0] / w
     ndc_y = clip[1] / w
 
-                                                                  
     px = int((ndc_x * 0.5 + 0.5) * vp_w)
     py = int((1.0 - (ndc_y * 0.5 + 0.5)) * vp_h)
 
     return (px, py)
-
-
-                                                                          
-                
-                                                                          
 
 _PANEL_BG: Tuple[int, int, int] = (40, 40, 40)
 _PANEL_BORDER: Tuple[int, int, int] = (120, 200, 255)
 _TEXT_WHITE: Tuple[int, int, int] = (230, 230, 230)
 _TEXT_CYAN: Tuple[int, int, int] = (255, 220, 100)
 _TEXT_DIM: Tuple[int, int, int] = (160, 160, 160)
-
-
-                                                                          
-                                              
-                                                                          
 
 def _rotation_to_euler_deg(rot: Optional[np.ndarray]) -> Tuple[float, float, float]:
     """Extract approximate XYZ Euler angles from a 4×4 rotation matrix.
@@ -108,10 +89,8 @@ def _rotation_to_euler_deg(rot: Optional[np.ndarray]) -> Tuple[float, float, flo
     if rot is None:
         return (0.0, 0.0, 0.0)
 
-                    
     r = rot[:3, :3]
 
-                                          
     sy = math.sqrt(r[0, 0] ** 2 + r[1, 0] ** 2)
     singular = sy < 1e-6
 
@@ -126,11 +105,6 @@ def _rotation_to_euler_deg(rot: Optional[np.ndarray]) -> Tuple[float, float, flo
 
     return (math.degrees(rx), math.degrees(ry), math.degrees(rz))
 
-
-                                                                          
-                          
-                                                                          
-
 class SpatialOverlay:
     """Draws floating AR-style panels next to selected objects.
 
@@ -138,12 +112,11 @@ class SpatialOverlay:
     before the frame is sent to the OpenGL background texture.
     """
 
-                  
     _PANEL_W: int = 180
     _PANEL_H: int = 80
     _LINE_H: int = 16
-    _OFFSET_X: int = 30                                        
-    _OFFSET_Y: int = -40                                    
+    _OFFSET_X: int = 30
+    _OFFSET_Y: int = -40
 
     def draw(
         self,
@@ -176,42 +149,34 @@ class SpatialOverlay:
 
         ax, ay = anchor
 
-                                                 
         px = max(4, min(ax + self._OFFSET_X, fw - self._PANEL_W - 4))
         py = max(4, min(ay + self._OFFSET_Y, fh - self._PANEL_H - 4))
 
-                                               
         panel_cx = px + self._PANEL_W // 2
         panel_cy = py + self._PANEL_H // 2
         cv2.line(frame, (ax, ay), (panel_cx, panel_cy), _PANEL_BORDER, 1, cv2.LINE_AA)
 
-                                           
         roi = frame[py : py + self._PANEL_H, px : px + self._PANEL_W]
         bg = np.full_like(roi, _PANEL_BG)
         cv2.addWeighted(bg, 0.70, roi, 0.30, 0, dst=roi)
 
-                
         cv2.rectangle(frame, (px, py),
                        (px + self._PANEL_W - 1, py + self._PANEL_H - 1),
                        _PANEL_BORDER, 1, cv2.LINE_AA)
 
-                              
         tx = px + 6
         ty = py + 14
 
-                          
         obj_id = getattr(selected_obj, "id", "?")
         cv2.putText(frame, f"Object #{obj_id}", (tx, ty),
                      cv2.FONT_HERSHEY_SIMPLEX, 0.38, _TEXT_CYAN, 1, cv2.LINE_AA)
         ty += self._LINE_H
 
-               
         scale = getattr(selected_obj, "scale", 1.0)
         cv2.putText(frame, f"Scale: {scale:.2f}x", (tx, ty),
                      cv2.FONT_HERSHEY_SIMPLEX, 0.36, _TEXT_WHITE, 1, cv2.LINE_AA)
         ty += self._LINE_H
 
-                          
         rotation = getattr(selected_obj, "rotation", None)
         rx, ry, rz = _rotation_to_euler_deg(rotation)
         cv2.putText(
@@ -222,7 +187,6 @@ class SpatialOverlay:
         )
         ty += self._LINE_H
 
-                  
         pos = getattr(selected_obj, "display_position", None)
         if pos is not None:
             cv2.putText(
@@ -232,17 +196,9 @@ class SpatialOverlay:
                 cv2.FONT_HERSHEY_SIMPLEX, 0.33, _TEXT_DIM, 1, cv2.LINE_AA,
             )
 
-
-                                                                          
-                             
-                                                                          
-
-                                                                         
-                                                                              
-_EXPORT_BG: Tuple[int, int, int] = (50, 40, 15)                        
-_EXPORT_BORDER: Tuple[int, int, int] = (230, 200, 0)                  
-_EXPORT_TEXT: Tuple[int, int, int] = (230, 220, 80)                       
-
+_EXPORT_BG: Tuple[int, int, int] = (50, 40, 15)
+_EXPORT_BORDER: Tuple[int, int, int] = (230, 200, 0)
+_EXPORT_TEXT: Tuple[int, int, int] = (230, 220, 80)
 
 class ExportNotification:
     """Draws a timed 'EXPORTED' banner on the webcam frame.
@@ -255,17 +211,13 @@ class ExportNotification:
         notif.draw(frame)
     """
 
-    _DURATION: float = 2.5                                     
+    _DURATION: float = 2.5
 
     def __init__(self) -> None:
         self._active: bool = False
         self._start_time: float = 0.0
         self._filename: str = ""
-        self._export_type: str = ""                        
-
-                                                                          
-                
-                                                                          
+        self._export_type: str = ""
 
     def trigger(self, filename: str, export_type: str = "SCENE") -> None:
         """Activate the notification banner.
@@ -297,12 +249,10 @@ class ExportNotification:
         fh, fw = frame.shape[:2]
         t = elapsed / self._DURATION
 
-                                   
         alpha = 1.0 if t < 0.7 else max(0.0, 1.0 - (t - 0.7) / 0.3)
 
-                                                                      
         banner_h = 56
-        banner_y = fh // 2 - banner_h // 2 - 130                              
+        banner_y = fh // 2 - banner_h // 2 - 130
         banner_y = max(4, banner_y)
 
         roi = frame[banner_y : banner_y + banner_h, 0 : fw]
@@ -311,7 +261,6 @@ class ExportNotification:
             blend = max(0.15, 0.60 * alpha)
             cv2.addWeighted(bg, blend, roi, 1.0 - blend, 0, dst=roi)
 
-                                  
         import math
         pulse = 0.5 + 0.5 * math.sin(elapsed * 9.0)
         bv = int(180 + 75 * pulse * alpha)
@@ -323,7 +272,6 @@ class ExportNotification:
             border_clr, 2,
         )
 
-                               
         header = (
             f"\u2B07 {self._export_type} EXPORTED"
             if self._export_type
@@ -344,7 +292,6 @@ class ExportNotification:
             2, cv2.LINE_AA,
         )
 
-                                                    
         (nw, nh), _ = cv2.getTextSize(
             self._filename, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1,
         )
@@ -358,23 +305,13 @@ class ExportNotification:
             1, cv2.LINE_AA,
         )
 
+_IMPORT_BG: tuple = (20, 50, 30)
+_IMPORT_BORDER: tuple = (60, 220, 120)
+_IMPORT_TEXT: tuple = (80, 255, 160)
 
-                                                                          
-                                                                          
-
-
-                                                                
-                                                                   
-_IMPORT_BG: tuple = (20, 50, 30)                          
-_IMPORT_BORDER: tuple = (60, 220, 120)                        
-_IMPORT_TEXT: tuple = (80, 255, 160)                        
-
-
-# Electric Cyan color for import notifications (distinct from merge/split)
 _IMPORT_ELECTRIC_CYAN_BG: tuple = (10, 40, 50)
-_IMPORT_ELECTRIC_CYAN_BORDER: tuple = (0, 255, 255)  # Pure cyan
+_IMPORT_ELECTRIC_CYAN_BORDER: tuple = (0, 255, 255)
 _IMPORT_ELECTRIC_CYAN_TEXT: tuple = (0, 255, 255)
-
 
 class ImportNotification:
     """Draws a timed 'IMPORTED' banner on the webcam frame.
@@ -387,11 +324,11 @@ class ImportNotification:
         notif.draw(frame)
     """
 
-    _DURATION: float = 2.5                                     
+    _DURATION: float = 2.5
 
     def __init__(self, use_electric_cyan: bool = False) -> None:
         """Initialize the import notification.
-        
+
         Parameters
         ----------
         use_electric_cyan : bool
@@ -406,7 +343,7 @@ class ImportNotification:
 
     def trigger(self, filename: str, count: int = 1, use_electric_cyan: bool = False) -> None:
         """Activate the import notification banner.
-        
+
         Parameters
         ----------
         filename : str
@@ -438,7 +375,6 @@ class ImportNotification:
         t = elapsed / self._DURATION
         alpha = 1.0 if t < 0.7 else max(0.0, 1.0 - (t - 0.7) / 0.3)
 
-                                                                     
         banner_h = 56
         banner_y = max(4, fh // 2 - banner_h // 2 - 200)
 
@@ -449,21 +385,17 @@ class ImportNotification:
             blend = max(0.15, 0.60 * alpha)
             cv2.addWeighted(bg, blend, roi, 1.0 - blend, 0, dst=roi)
 
-        # Border color based on mode
         pulse = 0.5 + 0.5 * math.sin(elapsed * 9.0)
         if self._use_electric_cyan:
-            # Electric Cyan pulsing
             cv_val = int(200 + 55 * pulse * alpha)
             border_color = (0, cv_val, cv_val)
         else:
-            # Standard green pulsing
             bv = int(60 + 160 * pulse * alpha)
             gv = int(180 + 75 * pulse * alpha)
             border_color = (bv, gv, int(bv * 0.5))
         cv2.rectangle(frame, (0, banner_y), (fw - 1, banner_y + banner_h - 1),
                       border_color, 2)
 
-        # Text color based on mode
         header = (
             f"\u2B06 IMPORTED: {self._filename}"
             if self._use_electric_cyan
@@ -473,7 +405,7 @@ class ImportNotification:
         (hw, hh), _ = cv2.getTextSize(header, cv2.FONT_HERSHEY_SIMPLEX, 0.68, 2)
         hx = (fw - hw) // 2
         hy = banner_y + hh + 8
-        
+
         if self._use_electric_cyan:
             text_color = (
                 int(_IMPORT_ELECTRIC_CYAN_TEXT[0] * alpha),
@@ -493,7 +425,6 @@ class ImportNotification:
             2, cv2.LINE_AA,
         )
 
-        # Only show filename separately if not using electric cyan (already in header)
         if not self._use_electric_cyan:
             (nw, nh), _ = cv2.getTextSize(
                 self._filename, cv2.FONT_HERSHEY_SIMPLEX, 0.44, 1)

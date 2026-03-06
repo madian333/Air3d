@@ -53,34 +53,19 @@ from typing import Optional
 
 from src.gestures.classifier import Gesture
 
-
-                                                                          
-                        
-                                                                          
-
 class AppMode(Enum):
     """Top-level application mode."""
 
-    VIEW = auto()                           
-    EDIT = auto()                                
-
-
-                                                                          
-                                 
-                                                                          
+    VIEW = auto()
+    EDIT = auto()
 
 class ToolMode(Enum):
     """Editing sub-modes — one active at a time (only relevant in EDIT)."""
 
-    OBJECT = auto()                                            
-    MERGE = auto()                                            
-    BUILD = auto()                                               
-    UNMERGE = auto()                                               
-
-
-                                                                          
-                                  
-                                                                          
+    OBJECT = auto()
+    MERGE = auto()
+    BUILD = auto()
+    UNMERGE = auto()
 
 class PrimitiveType(Enum):
     """Shapes that can be spawned in BUILD mode."""
@@ -91,25 +76,15 @@ class PrimitiveType(Enum):
     PYRAMID = auto()
     PLANE = auto()
 
-
 _PRIMITIVE_ORDER = list(PrimitiveType)
-
-
-                                                                          
-                                         
-                                                                          
 
 _GESTURE_TO_MODE = {
     Gesture.ONE: ToolMode.OBJECT,
+    Gesture.POINTING: ToolMode.OBJECT,
     Gesture.TWO: ToolMode.MERGE,
     Gesture.THREE: ToolMode.BUILD,
-                                                                                  
+
 }
-
-
-                                                                          
-             
-                                                                          
 
 class ToolManager:
     """Tracks the application mode, current tool mode, and build-mode primitive.
@@ -128,14 +103,10 @@ class ToolManager:
     """
 
     def __init__(self, default_mode: ToolMode = ToolMode.OBJECT) -> None:
-        self._app_mode: AppMode = AppMode.EDIT                                                      
+        self._app_mode: AppMode = AppMode.EDIT
         self._mode: ToolMode = default_mode
-        self._primitive_idx: int = 0                                       
+        self._primitive_idx: int = 0
         self._prev_gesture: Gesture = Gesture.NONE
-
-                                                                          
-                
-                                                                          
 
     @property
     def app_mode(self) -> AppMode:
@@ -181,10 +152,6 @@ class ToolManager:
         changed: bool = False
         both_agree: bool = (gesture_left == gesture_right)
 
-                                              
-                                                   
-                                                                     
-                                                               
         if (
             both_agree
             and gesture_right is Gesture.FOUR
@@ -194,21 +161,19 @@ class ToolManager:
                 self._app_mode = AppMode.EDIT
                 changed = True
             else:
-                                                                    
+
                 if self._mode is not ToolMode.UNMERGE:
                     self._mode = ToolMode.UNMERGE
                     changed = True
             self._prev_gesture = gesture_right
             return changed
 
-                                                                            
         if self._app_mode is AppMode.EDIT and both_agree:
             new_mode: Optional[ToolMode] = _GESTURE_TO_MODE.get(gesture_right)
             if new_mode is not None and new_mode != self._mode:
                 self._mode = new_mode
                 changed = True
 
-                                                                                 
         self._prev_gesture = gesture_right
         return changed
 
@@ -223,10 +188,6 @@ class ToolManager:
         self._mode = ToolMode.OBJECT
         self._primitive_idx = 0
         self._prev_gesture = Gesture.NONE
-
-                                                                          
-            
-                                                                          
 
     def __repr__(self) -> str:
         return (

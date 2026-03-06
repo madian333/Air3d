@@ -48,11 +48,6 @@ from OpenGL.GL import (
 
 from src.geometry.mesh import Mesh
 
-
-                                                                          
-                      
-                                                                          
-
 def _reupload(mesh: Mesh) -> None:
     """Recompute normals and re-upload the *entire* VBO + EBO to the GPU.
 
@@ -66,7 +61,7 @@ def _reupload(mesh: Mesh) -> None:
     mesh.compute_normals()
 
     if mesh.vao == 0:
-        return                                  
+        return
 
     interleaved: np.ndarray = np.hstack(
         [mesh.vertices, mesh.normals],
@@ -75,31 +70,24 @@ def _reupload(mesh: Mesh) -> None:
     indices: np.ndarray = mesh.faces.flatten().astype(np.uint32)
     mesh.count = indices.size
 
-    usage = GL_DYNAMIC_DRAW                                
+    usage = GL_DYNAMIC_DRAW
 
     glBindVertexArray(mesh.vao)
 
-                             
     glBindBuffer(GL_ARRAY_BUFFER, mesh._vbo)
     glBufferData(GL_ARRAY_BUFFER, interleaved.nbytes, interleaved, usage)
 
-    stride: int = 6 * 4                      
+    stride: int = 6 * 4
     glVertexAttribPointer(0, 3, GL_FLOAT, False, stride, ctypes.c_void_p(0))
     glEnableVertexAttribArray(0)
     glVertexAttribPointer(1, 3, GL_FLOAT, False, stride, ctypes.c_void_p(3 * 4))
     glEnableVertexAttribArray(1)
 
-                             
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, mesh._ebo)
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.nbytes, indices, GL_DYNAMIC_DRAW)
 
     glBindVertexArray(0)
     mesh._dynamic = True
-
-
-                                                                          
-                
-                                                                          
 
 def extrude_face(mesh: Mesh, face_index: int, distance: float) -> None:
     """Extrude a triangular face outward by *distance* along its normal.
@@ -137,13 +125,11 @@ def extrude_face(mesh: Mesh, face_index: int, distance: float) -> None:
             f"face_index {face_index} out of range [0, {len(mesh.faces) - 1}]."
         )
 
-                                      
     i0, i1, i2 = mesh.faces[face_index]
     p0 = mesh.vertices[i0]
     p1 = mesh.vertices[i1]
     p2 = mesh.vertices[i2]
 
-                                         
     edge1 = p1 - p0
     edge2 = p2 - p0
     normal = np.cross(edge1, edge2)
@@ -155,17 +141,15 @@ def extrude_face(mesh: Mesh, face_index: int, distance: float) -> None:
 
     offset: np.ndarray = normal * distance
 
-                           
     np0 = (p0 + offset).astype(np.float32)
     np1 = (p1 + offset).astype(np.float32)
     np2 = (p2 + offset).astype(np.float32)
 
-    base: int = len(mesh.vertices)                             
+    base: int = len(mesh.vertices)
     ni0 = base
     ni1 = base + 1
     ni2 = base + 2
 
-                         
     mesh.vertices = np.concatenate(
         [mesh.vertices, np.array([np0, np1, np2], dtype=np.float32)],
         axis=0,
@@ -175,13 +159,8 @@ def extrude_face(mesh: Mesh, face_index: int, distance: float) -> None:
         axis=0,
     )
 
-                                                               
     mesh.faces[face_index] = [ni0, ni1, ni2]
 
-                                                            
-                                                           
-                                                                 
-                                              
     side_tris: list[list[int]] = []
     for a, b, na, nb in [
         (i0, i1, ni0, ni1),
@@ -196,13 +175,7 @@ def extrude_face(mesh: Mesh, face_index: int, distance: float) -> None:
         axis=0,
     )
 
-                                                      
     _reupload(mesh)
-
-
-                                                                          
-                
-                                                                          
 
 def split_edge(mesh: Mesh, v0: int, v1: int) -> int:
     """Insert a new midpoint vertex on the edge between *v0* and *v1*.
@@ -236,11 +209,9 @@ def split_edge(mesh: Mesh, v0: int, v1: int) -> int:
     if v1 < 0 or v1 >= n_verts:
         raise IndexError(f"v1={v1} out of range [0, {n_verts - 1}].")
 
-                                              
-                                                                          
-    has_v0: np.ndarray = np.any(mesh.faces == v0, axis=1)        
-    has_v1: np.ndarray = np.any(mesh.faces == v1, axis=1)        
-    edge_mask: np.ndarray = has_v0 & has_v1                      
+    has_v0: np.ndarray = np.any(mesh.faces == v0, axis=1)
+    has_v1: np.ndarray = np.any(mesh.faces == v1, axis=1)
+    edge_mask: np.ndarray = has_v0 & has_v1
     affected_indices: np.ndarray = np.nonzero(edge_mask)[0]
 
     if affected_indices.size == 0:
@@ -248,7 +219,6 @@ def split_edge(mesh: Mesh, v0: int, v1: int) -> int:
             f"No face in the mesh contains the edge ({v0}, {v1})."
         )
 
-                                         
     mid: np.ndarray = (
         (mesh.vertices[v0] + mesh.vertices[v1]) / 2.0
     ).astype(np.float32)
@@ -263,34 +233,28 @@ def split_edge(mesh: Mesh, v0: int, v1: int) -> int:
         axis=0,
     )
 
-                                                
     new_faces: list[list[int]] = []
     remove_set: set[int] = set()
 
     for fi in affected_indices:
         a, b, c = mesh.faces[fi].tolist()
 
-                                                                   
-                                                       
         if (a == v0 and b == v1) or (a == v1 and b == v0):
-                                            
-                                               
-                                             
+
             new_faces.append([a, mid_idx, c])
             new_faces.append([mid_idx, b, c])
             remove_set.add(fi)
         elif (b == v0 and c == v1) or (b == v1 and c == v0):
-                                            
+
             new_faces.append([a, b, mid_idx])
             new_faces.append([a, mid_idx, c])
             remove_set.add(fi)
         elif (a == v0 and c == v1) or (a == v1 and c == v0):
-                                            
+
             new_faces.append([a, b, mid_idx])
             new_faces.append([mid_idx, b, c])
             remove_set.add(fi)
 
-                                          
     keep_mask: np.ndarray = np.ones(len(mesh.faces), dtype=bool)
     keep_mask[list(remove_set)] = False
 
@@ -299,15 +263,9 @@ def split_edge(mesh: Mesh, v0: int, v1: int) -> int:
         axis=0,
     )
 
-                                                      
     _reupload(mesh)
 
     return mid_idx
-
-
-                                                                          
-                  
-                                                                          
 
 def duplicate_mesh(source: Mesh) -> Mesh:
     """Create a CPU-only deep copy of *source* (not uploaded to GPU).
@@ -330,11 +288,6 @@ def duplicate_mesh(source: Mesh) -> Mesh:
         faces=source.faces.copy(),
         normals=source.normals.copy(),
     )
-
-
-                                                                          
-                                            
-                                                                          
 
 def merge_meshes(mesh_a: Mesh, mesh_b: Mesh) -> Mesh:
     """Combine two meshes into one by concatenating their geometry.
@@ -367,11 +320,6 @@ def merge_meshes(mesh_a: Mesh, mesh_b: Mesh) -> Mesh:
                   faces=faces.astype(np.uint32))
     result.compute_normals()
     return result
-
-
-                                                                          
-             
-                                                                          
 
 def delete_face(mesh: Mesh, face_index: int) -> None:
     """Remove a single face from the mesh (in-place).

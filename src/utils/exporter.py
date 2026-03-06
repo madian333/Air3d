@@ -46,13 +46,8 @@ import numpy as np
 if TYPE_CHECKING:
     from src.interaction.manager import Scene
 
-
 class Exporter:
     """Static utility for writing Scene geometry to common mesh file formats."""
-
-                                                                          
-                   
-                                                                          
 
     @staticmethod
     def export_to_obj(scene: "Scene", filepath: str | Path) -> None:
@@ -77,36 +72,31 @@ class Exporter:
             "",
         ]
 
-        vertex_offset: int = 0                                           
+        vertex_offset: int = 0
 
         for obj in scene.objects:
             mesh = obj.mesh
-            model = obj.model_matrix               
+            model = obj.model_matrix
 
-                                              
             ones = np.ones((len(mesh.vertices), 1), dtype=np.float32)
-            hom = np.hstack([mesh.vertices, ones])          
-            world_verts = (model @ hom.T).T[:, :3]          
+            hom = np.hstack([mesh.vertices, ones])
+            world_verts = (model @ hom.T).T[:, :3]
 
-                                                                     
             normal_mat = np.linalg.inv(model[:3, :3]).T
-            world_normals = (normal_mat @ mesh.normals.T).T          
-                          
+            world_normals = (normal_mat @ mesh.normals.T).T
+
             norms = np.linalg.norm(world_normals, axis=1, keepdims=True)
             norms[norms == 0] = 1.0
             world_normals = world_normals / norms
 
             lines.append(f"g object_{obj.id}")
 
-                      
             for v in world_verts:
                 lines.append(f"v {v[0]:.6f} {v[1]:.6f} {v[2]:.6f}")
 
-                     
             for n in world_normals:
                 lines.append(f"vn {n[0]:.6f} {n[1]:.6f} {n[2]:.6f}")
 
-                                                                        
             for face in mesh.faces:
                 i0 = face[0] + vertex_offset + 1
                 i1 = face[1] + vertex_offset + 1
@@ -118,10 +108,6 @@ class Exporter:
 
         filepath.write_text("\n".join(lines), encoding="utf-8")
         print(f"[Exporter] OBJ saved → {filepath}  ({vertex_offset} verts)")
-
-                                                                          
-                
-                                                                          
 
     @staticmethod
     def export_to_stl(scene: "Scene", filepath: str | Path) -> None:
@@ -137,14 +123,12 @@ class Exporter:
         filepath = Path(filepath)
         filepath.parent.mkdir(parents=True, exist_ok=True)
 
-                                                             
         triangles: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
 
         for obj in scene.objects:
             mesh = obj.mesh
             model = obj.model_matrix
 
-                                              
             ones = np.ones((len(mesh.vertices), 1), dtype=np.float32)
             hom = np.hstack([mesh.vertices, ones])
             world_verts = (model @ hom.T).T[:, :3]
@@ -154,7 +138,6 @@ class Exporter:
                 v1 = world_verts[face[1]]
                 v2 = world_verts[face[2]]
 
-                                                   
                 edge1 = v1 - v0
                 edge2 = v2 - v0
                 normal = np.cross(edge1, edge2)
@@ -169,14 +152,12 @@ class Exporter:
         num_triangles = len(triangles)
 
         with open(filepath, "wb") as f:
-                            
+
             header = b"Air3D binary STL export" + b"\x00" * (80 - 23)
             f.write(header)
 
-                                        
             f.write(struct.pack("<I", num_triangles))
 
-                                                                                        
             for normal, v0, v1, v2 in triangles:
                 f.write(struct.pack(
                     "<12fH",
@@ -184,17 +165,13 @@ class Exporter:
                     v0[0], v0[1], v0[2],
                     v1[0], v1[1], v1[2],
                     v2[0], v2[1], v2[2],
-                    0,                        
+                    0,
                 ))
 
         print(
             f"[Exporter] STL saved → {filepath}  "
             f"({num_triangles} triangles)"
         )
-
-                                                                          
-                                                           
-                                                                          
 
     @staticmethod
     def export_to_blend(
@@ -228,15 +205,12 @@ class Exporter:
         filepath = Path(filepath)
         filepath.parent.mkdir(parents=True, exist_ok=True)
 
-                                                                
         obj_path = filepath.with_suffix(".obj")
         Exporter.export_to_obj(scene, obj_path)
 
-                                                   
         blend_path = filepath.with_suffix(".blend")
         Exporter._write_blender_script(obj_path, blend_path)
 
-                                                     
         Exporter._try_blender_convert(obj_path, blend_path, background=background)
 
         return obj_path.name
@@ -277,15 +251,10 @@ class Exporter:
             print(f"[Exporter] Object {obj_id} not found — skipping export.")
             return ""
 
-                                                         
         mini = Scene()
         mini.objects = [target]
 
         return Exporter.export_to_blend(mini, filepath, background=background)
-
-                                                                          
-                               
-                                                                          
 
     @staticmethod
     def _write_blender_script(obj_path: Path, blend_path: Path) -> None:
@@ -355,7 +324,7 @@ class Exporter:
                     )
             except subprocess.TimeoutExpired:
                 print("[Exporter] Blender conversion timed out (60 s).")
-            except Exception as exc:                
+            except Exception as exc:
                 print(f"[Exporter] Blender conversion failed: {exc}")
 
         if background:

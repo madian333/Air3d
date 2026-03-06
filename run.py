@@ -1,135 +1,75 @@
 """
 
 Air3D – **SystemManager** architecture  (Phase 7 — VIEW / EDIT mode).
-
-
 The ``SystemManager`` class owns every subsystem and orchestrates the
-
 per-frame pipeline.  Each logical concern lives in its own method so
-
 the main loop reads as a clear, one-line-per-step schedule.
-
-
 Pipeline per frame
-
 ------------------
-
 1. ``_capture()``       — WebcamStream → BGR frame.
-
 2. ``_detect()``        — MediaPipe hand landmarks (≤ 2 hands).
-
 3. ``_classify()``      — temporally-smoothed gesture per hand.
-
 4. ``_cursor()``        — index-tip → world-space with depth proxy.
-
 5. ``_select()``        — nearest-object lookup.
-
 6. ``_state_machine()`` — App-mode + Tool-mode aware controller.
-
 7. ``_fling()``         — fling-to-delete on GRAB → HOVER transition.
-
 8. ``_transform()``     — apply translation / rotation / two-hand scale.
-
 9. ``_lerp()``          — smooth display positions for all objects.
-
 10. ``_keys()``         — keyboard shortcuts (see below).
-
 11. ``_overlay()``      — 2-D skeleton, HUD, toolbar, profiler, spatial labels.
-
 12. ``_render()``       — OpenGL pass (background + meshes + ghost + cursor).
-
-
 Application Modes
-
 -----------------
-
 * **VIEW** (default) — navigate the scene.
-
     - **PINCH** → grab / move object (hand tilt rotates while grabbed).
-
     - **TWO fingers** → rotate the selected / nearest object via palm orientation.
-
     - **OPEN_PALM** → release.
-
 * **EDIT** — create and modify geometry.  Mode switching requires
-
     **both hands** to show the same finger count simultaneously:
-
     - **Both 1 finger** → OBJECT sub-mode — select, grab, move objects.
-
     - **Both 2 fingers** → MERGE sub-mode — snap-point merge workflow.
-
     - **Both 3 fingers** → BUILD sub-mode — spawn primitives (left
-
       PINCH to place, right FIST to cycle).  Selection & resize disabled.
-
     - **PINCH** → primary action within current sub-mode.
-
     - **FIST** (BUILD only) → cycle primitive type.
-
     - **OPEN_PALM** → release / cancel.
-
-
 Two-hand interaction (left = select, right = control)
-
 -----------------------------------------------------
-
 Hands are identified by MediaPipe handedness (stable per frame).
-
-
 * **LEFT hand PINCH** near an object → object is **locked** (selected).
-
 * While locked, **RIGHT hand** controls the object:
-
   - Move right hand freely      → translate the locked object.
-
   - **RIGHT PINCH**             → scale (inter-hand distance).
-
   - **RIGHT FIST**              → delete the locked object.
-
   - **RIGHT FOUR**              → enter EDIT mode for the object.
-
 * **LEFT hand OPEN_PALM** (or lost) → unlock.
-
 * Right hand alone (unlocked) → cursor moves, **no** accidental grabs.
-
-
 Toggle VIEW ↔ EDIT with **TAB** or **RIGHT FOUR** while locked.
-
-
 Keys
-
 ----
-
 * **Q** / **Escape** — quit.
-
 * **TAB** — toggle VIEW / EDIT mode.
-
 * **Ctrl+Z** — undo.    **Ctrl+Y** — redo.
-
 * **Shift** (held)  — snap cursor to 0.5-unit grid.
-
 * **V** (held)      — enable vertex-edit mode.
-
 * **S** — export scene (OBJ + STL) into ``exports/``.
-
 * **R** — cycle render mode: SOLID → WIREFRAME → X_RAY → BLUEPRINT.
-
 * **P** — toggle performance graph overlay.
-
 * **G** — toggle gesture reference guide overlay.
-
 * **D** — duplicate selected object.
-
 * **M** — merge selected + nearest objects.
-
 * **1-3** — keyboard shortcut for edit sub-mode switching.
-
 """
-
 
 from __future__ import annotations
 
+import warnings
+warnings.filterwarnings(
+    "ignore",
+    message="SymbolDatabase.GetPrototype",
+    category=UserWarning,
+    module="google.protobuf.symbol_database",
+)
 
 import time
 import math
@@ -138,13 +78,11 @@ from datetime import datetime
 
 from typing import Dict, List, Optional, Tuple
 
-
 import cv2
 
 import glfw
 
 import numpy as np
-
 
 from src.camera.webcam import WebcamStream
 
@@ -169,7 +107,6 @@ from src.gestures.classifier import Gesture, GestureClassifier
 from src.hand_tracking.detector import DetectedHand, HandDetector, HandLandmarks, Landmark, TrackingThread
 
 from dataclasses import dataclass, field as dc_field
-
 
 from src.interaction.manager import MergeTarget, Scene
 
@@ -211,13 +148,6 @@ from src.utils.importer import Importer, IMPORT_COLOR
 
 from src.utils.profiler import PerformanceMonitor
 
-
-# ---------------------------------------------------------------------------
-
-# Constants
-
-# ---------------------------------------------------------------------------
-
 _HAND_CONNECTIONS: List[Tuple[int, int]] = [
 
     (0, 1), (1, 2), (2, 3), (3, 4),
@@ -234,7 +164,6 @@ _HAND_CONNECTIONS: List[Tuple[int, int]] = [
 
 ]
 
-
 _JOINT_CLR: Tuple[int, int, int] = (0, 255, 128)
 
 _BONE_CLR: Tuple[int, int, int] = (255, 200, 0)
@@ -244,7 +173,6 @@ _FPS_CLR: Tuple[int, int, int] = (0, 255, 255)
 _STATE_CLR: Tuple[int, int, int] = (255, 255, 255)
 
 _GEO_CLR: Tuple[int, int, int] = (180, 255, 180)
-
 
 _OBJ_COLOR_HOVER:      Tuple[float, float, float] = (0.95, 0.15, 0.15)
 _OBJ_COLOR_HIGHLIGHT:  Tuple[float, float, float] = (1.00, 0.30, 0.20)
@@ -265,7 +193,6 @@ _UNMERGE_COMP_COLORS: Tuple = (
 _UNMERGE_COMP_A_COLOR: Tuple[float, float, float] = _UNMERGE_COMP_COLORS[0]
 _UNMERGE_COMP_B_COLOR: Tuple[float, float, float] = _UNMERGE_COMP_COLORS[1]
 
-
 _CURSOR_NONE: Tuple[float, float, float] = (1.0, 0.35, 0.2)
 
 _CURSOR_PINCH: Tuple[float, float, float] = (1.0, 0.15, 0.15)
@@ -275,7 +202,6 @@ _CURSOR_FIST: Tuple[float, float, float] = (1.0, 0.9, 0.1)
 _CURSOR_OPEN: Tuple[float, float, float] = (1.0, 1.0, 1.0)
 
 _CURSOR_LOCKED: Tuple[float, float, float] = (0.2, 1.0, 0.6)
-
 
 _CURSOR_MODE: Dict[ToolMode, Tuple[float, float, float]] = {
 
@@ -289,32 +215,25 @@ _CURSOR_MODE: Dict[ToolMode, Tuple[float, float, float]] = {
 
 }
 
-
 _CURSOR_VIEW: Tuple[float, float, float] = (0.9, 0.85, 0.4)
 
 _CURSOR_ROTATE: Tuple[float, float, float] = (0.3, 0.7, 1.0)
 
 _CURSOR_FOCUS: Tuple[float, float, float] = (0.8, 0.3, 1.0)
 
-
 _GHOST_COLOR: Tuple[float, float, float] = (0.5, 0.9, 1.0)
 
 _GHOST_ALPHA: float = 0.25
-
 
 _CURSOR_SCALE_IDLE: float = 1.0
 
 _CURSOR_SCALE_ACTIVE: float = 1.5
 
-
 _HIGHLIGHT_RADIUS: float = 1.8
-
 
 _OBJ_LERP: float = 0.15
 
-
 _CURSOR_SMOOTH: float = 0.40
-
 
 _PALM_CLOSE_PX: float = 250.0
 
@@ -324,23 +243,17 @@ _Z_CLOSE: float = 3.0
 
 _Z_FAR: float = -1.0
 
-
 _FLING_HISTORY_SIZE: int = 5
-
 
 _DETECT_WIDTH: int = 640
 
 _DETECT_HEIGHT: int = 480
 
-
 _BG_UPLOAD_SKIP_THRESHOLD_MS: float = 33.0
-
 
 _VERTEX_PRECISION_SCALE: float = 0.3
 
-
 _ROTATION_SENSITIVITY: float = 0.35
-
 
 _FACE_DIRECTIONS: list = [
 
@@ -370,7 +283,6 @@ _FACE_INDICATOR_ACTIVE_SCALE = 0.22
 
 _MERGE_PARTNER_COLOR = (0.4, 1.0, 0.4)
 
-
 _GALLERY_MAX_SLOTS = 32
 
 _GALLERY_MARGIN_X = 0.06
@@ -390,7 +302,6 @@ _GALLERY_MANUAL_LABEL = "MANUAL"
 _GALLERY_CANCEL_LABEL = "CANCEL"
 
 _GALLERY_CANCEL_COLOR = (0.15, 0.15, 0.85)
-
 
 @dataclass
 
@@ -418,7 +329,6 @@ class _GallerySlot:
 
     screen_cy: float = 0.0
 
-
 def _gallery_grid_layout(n_slots: int) -> Tuple[int, int]:
 
     """Return (rows, cols) for the merge gallery grid based on slot count."""
@@ -439,19 +349,11 @@ def _gallery_grid_layout(n_slots: int) -> Tuple[int, int]:
 
         return 4, 8
 
-
-# ---------------------------------------------------------------------------
-
-# Helpers
-
-# ---------------------------------------------------------------------------
-
 def _lerp3(a: np.ndarray, b: np.ndarray, t: float) -> np.ndarray:
 
     """Linear interpolation between two 3-D vectors."""
 
     return a + t * (b - a)
-
 
 def _palm_scale_to_z(palm_px: float) -> float:
 
@@ -460,7 +362,6 @@ def _palm_scale_to_z(palm_px: float) -> float:
     t = max(0.0, min(1.0, t))
 
     return _Z_FAR + t * (_Z_CLOSE - _Z_FAR)
-
 
 def _draw_skeleton(frame: np.ndarray, hand: HandLandmarks) -> None:
 
@@ -473,7 +374,6 @@ def _draw_skeleton(frame: np.ndarray, hand: HandLandmarks) -> None:
         cv2.line(frame, (hand[a].px, hand[a].py),
 
                  (hand[b].px, hand[b].py), _BONE_CLR, 2)
-
 
 def _draw_hud(
 
@@ -545,7 +445,6 @@ def _draw_hud(
 
         y_offset = 116
 
-
     sel_text = str(selected_id) if selected_id is not None else "—"
 
     cv2.putText(frame, f"Selected: {sel_text}", (10, y_offset),
@@ -559,7 +458,6 @@ def _draw_hud(
     cv2.putText(frame, f"Render: {render_mode.name}",
 
                 (10, y_offset + 56), cv2.FONT_HERSHEY_SIMPLEX, 0.60, _GEO_CLR, 2, cv2.LINE_AA)
-
 
     if merge_phase == 1:
 
@@ -609,17 +507,9 @@ def _draw_hud(
 
                         (255, 160, 80), 2, cv2.LINE_AA)
 
-
-# ---------------------------------------------------------------------------
-
-# SystemManager
-
-# ---------------------------------------------------------------------------
-
 class SystemManager:
 
     """Orchestrates the entire Air3D frame pipeline.
-
 
     Subsystems
 
@@ -647,7 +537,6 @@ class SystemManager:
 
     """
 
-
     def __init__(self) -> None:
 
         self.stream = WebcamStream()
@@ -670,7 +559,6 @@ class SystemManager:
 
         self.scene = Scene()
 
-
         self.profiler = PerformanceMonitor()
 
         self.spatial = SpatialOverlay()
@@ -679,9 +567,7 @@ class SystemManager:
 
         self.advanced_hud = AdvancedHUD()
 
-
         self._ghost_meshes: Dict[PrimitiveType, GPUMesh] = {}
-
 
         self.frame: Optional[np.ndarray] = None
 
@@ -713,7 +599,6 @@ class SystemManager:
 
         self._result: Optional[object] = None
 
-
         self._locked: bool = False
 
         self._locked_obj_id: Optional[int] = None
@@ -727,7 +612,6 @@ class SystemManager:
         self._lock_scale_base: float = 1.0
 
         self._prev_gesture_right: Gesture = Gesture.NONE
-
 
         self._merge_phase: int = 0
 
@@ -757,13 +641,11 @@ class SystemManager:
 
         self._merge_grid_cols: int = 0
 
-
         self._cursor_history: List[Tuple[float, np.ndarray]] = []
 
         self._prev_state: InteractionState = InteractionState.HOVER
 
         self._prev_gesture_left: Gesture = Gesture.NONE
-
 
         self._split_feedback_time: float = 0.0
         self._unmerge_phase: int = 0
@@ -782,7 +664,6 @@ class SystemManager:
         self._split_feedback_ids: Tuple[int, int] = (-1, -1)
 
         self._SPLIT_FEEDBACK_DURATION: float = 2.0
-
 
         self._prev_s: bool = False
 
@@ -805,30 +686,21 @@ class SystemManager:
 
         self._export_notif: ExportNotification = ExportNotification()
         self._prev_hangloose_right: bool = False
+        self._prev_hangloose_left: bool = False
         self._last_export_time: float = 0.0
 
         self._import_notif: ImportNotification = ImportNotification()
         self._prev_i: bool = False
         self._imported_paths: set = set()
 
-        # ---------------------------------------------------------------
-        # Import menu  (NEW: gesture = Left TWO + Right THREE, Object Mode)
-        # Scroll : Right FIST (rising edge) — handled in _state_machine()
-        # Select : Left PINCH (rising edge) — handled in _state_machine()
-        # ---------------------------------------------------------------
         self._import_menu: ImportMenu = ImportMenu(imports_folder="assets/imports")
-        # Edge-detection flags for the toggle combo
         self._prev_two_left: bool = False
-        self._prev_three_right: bool = False           # ← fixed name (was "hangloose")
+        self._prev_three_right: bool = False
 
         self._banner_frame: np.ndarray | None = None
         self._banner_frame_bgra: np.ndarray | None = None
-        # Pre-allocated BGRA and alpha buffers for banner compositing
-        self._banner_bgra_buf: np.ndarray | None = None
-        self._banner_alpha_buf: np.ndarray | None = None
 
         self.show_gesture_guide: bool = False
-
 
         self._focus_active: bool = False
 
@@ -844,32 +716,23 @@ class SystemManager:
 
         self._prev_tool_mode: ToolMode = ToolMode.OBJECT
 
-
         self.show_profiler: bool = True
 
-        self._frame_counter: int = 0  # overlay throttle counter
-
+        self._frame_counter: int = 0
 
         self.view: np.ndarray = np.zeros((4, 4), dtype=np.float32)
 
         self.proj: np.ndarray = np.zeros((4, 4), dtype=np.float32)
 
-
         self._prev_time: float = 0.0
-
 
         self._cursor_mesh: Optional[GPUMesh] = None
 
-
         self._running: bool = False
 
-        # Pre-allocated buffer for detection resize (avoids per-frame allocation)
         self._detect_buf: np.ndarray = np.empty(
             (_DETECT_HEIGHT, _DETECT_WIDTH, 3), dtype=np.uint8
         )
-
-
-    # -----------------------------------------------------------------------
 
     def start(self) -> None:
 
@@ -889,13 +752,11 @@ class SystemManager:
 
         self.tracker.start()
 
-
         self._cursor_mesh = create_sphere(radius=0.10, segments=16)
 
         self._cursor_mesh.compute_normals()
 
         self._cursor_mesh.upload()
-
 
         cube1 = create_cube(side_length=1.0)
 
@@ -905,7 +766,6 @@ class SystemManager:
 
                               color=_OBJ_COLOR_HOVER)
 
-
         cube2 = create_cube(side_length=0.7)
 
         cube2.compute_normals(); cube2.upload()
@@ -913,7 +773,6 @@ class SystemManager:
         self.scene.add_object(cube2, position=np.array([2.5, 0.0, 0.0]),
 
                               color=(0.85, 0.45, 0.35))
-
 
         sphere1 = create_sphere(radius=0.5, segments=20, rings=14)
 
@@ -923,23 +782,19 @@ class SystemManager:
 
                               color=(0.45, 0.80, 0.55))
 
-
         self._ghost_meshes = self._create_ghost_meshes()
 
         self._load_imports_folder(silent=True)
 
         self._load_startup_files()
 
-
         self.view = self.camera.get_view_matrix()
 
         self.proj = self.camera.get_projection_matrix()
 
-
         self._prev_time = time.perf_counter()
 
         self._running = True
-
 
     def shutdown(self) -> None:
 
@@ -967,13 +822,6 @@ class SystemManager:
 
         print("[Air3D] Shut down cleanly.")
 
-
-    # -----------------------------------------------------------------------
-
-    # Helpers
-
-    # -----------------------------------------------------------------------
-
     @staticmethod
 
     def _get_nearest_face(cursor: np.ndarray, obj_pos: np.ndarray) -> int:
@@ -987,7 +835,6 @@ class SystemManager:
         sign = 1 if delta[axis] >= 0 else -1
 
         return axis * 2 + (0 if sign > 0 else 1)
-
 
     def _exit_focus_mode(self) -> None:
 
@@ -1041,7 +888,6 @@ class SystemManager:
 
         print("[Air3D] FOCUS MODE exited")
 
-
     def _reset_merge(self) -> None:
 
         """Clear all merge-mode state."""
@@ -1073,9 +919,6 @@ class SystemManager:
         self._merge_grid_rows = 0
 
         self._merge_grid_cols = 0
-
-
-    # -----------------------------------------------------------------------
 
     def _build_merge_gallery(
 
@@ -1329,7 +1172,6 @@ class SystemManager:
 
         return slots
 
-
     @staticmethod
 
     def _create_ghost_meshes() -> Dict[PrimitiveType, GPUMesh]:
@@ -1361,7 +1203,6 @@ class SystemManager:
             ghosts[ptype] = mesh
 
         return ghosts
-
 
     def _spawn_primitive(self, ptype: PrimitiveType) -> None:
 
@@ -1401,11 +1242,6 @@ class SystemManager:
 
         print(f"[Air3D] Spawned {ptype.name} at {self.active_cursor} → id {new_id}")
 
-
-    # -----------------------------------------------------------------------
-    # Pipeline steps
-    # -----------------------------------------------------------------------
-
     def _capture(self) -> bool:
 
         self.profiler.begin_webcam()
@@ -1418,7 +1254,7 @@ class SystemManager:
 
             return False
 
-        self.frame = cv2.flip(self.frame, 1)  # selfie mirror (must not be in-place)
+        self.frame = cv2.flip(self.frame, 1)
 
         now = time.perf_counter()
 
@@ -1431,7 +1267,6 @@ class SystemManager:
         self.profiler.tick(self.dt)
 
         return True
-
 
     def _detect(self) -> None:
 
@@ -1477,7 +1312,6 @@ class SystemManager:
 
                 self.right_hand = dh.landmarks
 
-
     def _classify(self) -> None:
         """Classify gestures for each detected hand and handle import menu toggle.
 
@@ -1507,11 +1341,6 @@ class SystemManager:
 
             self.classifier_b.reset()
 
-        # ------------------------------------------------------------------
-        # Import menu toggle: Left TWO + Right THREE, OBJECT mode only.
-        # Scroll / select logic lives entirely in _state_machine() so that
-        # _prev_gesture_* is committed in exactly one place.
-        # ------------------------------------------------------------------
         is_object_mode = (self.tool_manager.mode is ToolMode.OBJECT)
 
         two_left    = self.gesture_left  is Gesture.TWO
@@ -1526,13 +1355,11 @@ class SystemManager:
             print("[Air3D] Import menu", "opened" if self._import_menu._visible else "closed")
 
         elif not is_object_mode and self._import_menu._visible:
-            # Auto-close if the user leaves OBJECT mode
             self._import_menu.close()
             print("[Air3D] Import menu closed (mode changed)")
 
         self._prev_two_left    = two_left
         self._prev_three_right = three_right
-
 
     def _cursor(self) -> None:
         """Compute 3-D cursor position from the right hand.
@@ -1592,7 +1419,6 @@ class SystemManager:
 
         self._cursor_history.append((now, self.active_cursor.copy()))
 
-        # Compute left-hand cursor position (used for left-pinch selection proximity)
         if self.left_hand is not None:
             tip_l = self.left_hand[8]
             wrist_l = self.left_hand[0]
@@ -1608,7 +1434,6 @@ class SystemManager:
         if len(self._cursor_history) > _FLING_HISTORY_SIZE:
 
             self._cursor_history.pop(0)
-
 
     def _select(self) -> None:
         """Find the nearest scene object to the cursor.
@@ -1634,14 +1459,11 @@ class SystemManager:
 
             return
 
-        # Hover highlight tracks the RIGHT hand cursor (active_cursor).
-        # The LEFT hand cursor is only used at the moment of left PINCH.
         self.nearest_id = self.scene.find_nearest_object(
 
             self.active_cursor, max_distance=_HIGHLIGHT_RADIUS,
 
         )
-
 
     def _state_machine(self) -> None:
         """Advance the interaction state machine.
@@ -1651,27 +1473,21 @@ class SystemManager:
         All other scene interactions are suspended until the menu closes.
         """
 
-        # ------------------------------------------------------------------
-        # IMPORT MENU modal — process menu gestures only, then return.
-        # ------------------------------------------------------------------
         if self._import_menu._visible:
             files = getattr(self._import_menu, '_files', [])
             n_files = len(files)
 
             if n_files > 0:
-                # Right FIST (rising edge) → scroll selected index down by one
                 if (
                     self.gesture_right is Gesture.FIST
                     and self._prev_gesture_right is not Gesture.FIST
                 ):
                     new_idx = (self._import_menu._selected_index + 1) % n_files
                     self._import_menu._selected_index = new_idx
-                    # Keep scroll offset so selected item is always visible
                     self._import_menu._scroll_offset = float(
                         max(0, new_idx - 5)
                     )
 
-                # Left PINCH (rising edge) → import the highlighted file
                 if (
                     self.gesture_left is Gesture.PINCH
                     and self._prev_gesture_left is not Gesture.PINCH
@@ -1690,14 +1506,9 @@ class SystemManager:
                             )
                             print(f"[Air3D] Imported '{selected_file.name}' from import menu")
 
-            # Commit prev-gesture so next frame gets clean edge signals.
             self._prev_gesture_left  = self.gesture_left
             self._prev_gesture_right = self.gesture_right
             return
-
-        # ------------------------------------------------------------------
-        # Normal scene interaction below
-        # ------------------------------------------------------------------
 
         app_mode = self.tool_manager.app_mode
 
@@ -1729,9 +1540,6 @@ class SystemManager:
             time.perf_counter() - self._merge_release_cooldown < 0.6
         )
 
-        # ------------------------------------------------------------------
-        # LEFT PINCH near object → lock it
-        # ------------------------------------------------------------------
         if (
 
             not self._locked
@@ -1752,9 +1560,6 @@ class SystemManager:
 
             if obj is not None:
 
-                # nearest_id set by RIGHT hand hover means object is
-                # already highlighted. Left pinch confirms selection;
-                # no left-hand proximity check needed.
                 self._locked = True
 
                 self._locked_obj_id = self.nearest_id
@@ -1803,10 +1608,6 @@ class SystemManager:
 
                 print(f"[Air3D] LOCKED object {self.nearest_id} (left PINCH)")
 
-
-        # ------------------------------------------------------------------
-        # LEFT OPEN_PALM / hand lost → unlock
-        # ------------------------------------------------------------------
         if self._locked and self._merge_phase not in (2, 3) and not self._focus_active:
 
             left_releases = (
@@ -1849,10 +1650,6 @@ class SystemManager:
 
                 self.current_state = InteractionState.HOVER
 
-
-        # ------------------------------------------------------------------
-        # Locked object interactions
-        # ------------------------------------------------------------------
         if self._locked and self._locked_obj_id is not None:
 
             locked_obj = self.scene.get(self._locked_obj_id)
@@ -1869,10 +1666,6 @@ class SystemManager:
 
                     self._lock_obj_origin = locked_obj.position.copy()
 
-
-                # --------------------------------------------------------------
-                # MERGE mode
-                # --------------------------------------------------------------
                 if in_merge and self._merge_phase >= 1:
 
                     if self._merge_phase == 1:
@@ -1895,11 +1688,11 @@ class SystemManager:
 
                                     continue
 
-                                d = float(np.linalg.norm(
+                                _diff = self.active_cursor - obj.display_position
 
-                                    self.active_cursor - obj.display_position
+                                _weighted = np.array([_diff[0], _diff[1], _diff[2] * 0.25], dtype=np.float32)
 
-                                ))
+                                d = float(np.linalg.norm(_weighted))
 
                                 if d < best_dist:
 
@@ -1968,7 +1761,6 @@ class SystemManager:
                                     f"{len(self._merge_gallery)} slots"
 
                                 )
-
 
                     elif self._merge_phase == 2:
 
@@ -2152,7 +1944,6 @@ class SystemManager:
 
                                 self._merge_release_cooldown = time.perf_counter()
 
-
                     elif self._merge_phase == 3:
 
                         self._merge_manual_cursor_pos = self.active_cursor.copy()
@@ -2227,10 +2018,6 @@ class SystemManager:
 
                             print("[Air3D] MANUAL placement cancelled → back to gallery")
 
-
-                # --------------------------------------------------------------
-                # UNMERGE mode
-                # --------------------------------------------------------------
                 elif in_unmerge and self._unmerge_phase == 1:
 
                     if (
@@ -2335,13 +2122,8 @@ class SystemManager:
 
                         print("[Air3D] UNMERGE cancelled")
 
-
-                # --------------------------------------------------------------
-                # Normal locked interactions (OBJECT mode, etc.)
-                # --------------------------------------------------------------
                 elif not in_merge:
 
-                    # Right FIST → delete
                     if (
 
                         self.gesture_right is Gesture.FIST
@@ -2370,7 +2152,6 @@ class SystemManager:
 
                         self.current_state = InteractionState.HOVER
 
-                    # Right FOUR → switch to EDIT (one-way, never drops to VIEW)
                     elif (
 
                         self.gesture_right is Gesture.FOUR
@@ -2399,7 +2180,6 @@ class SystemManager:
 
                         self._lock_obj_origin = None
 
-                    # Left THUMB_UP → clone
                     if (
 
                         self.gesture_left is Gesture.THUMB_UP
@@ -2432,7 +2212,6 @@ class SystemManager:
 
                         self._lock_scale_origin = None
 
-                    # Focus-mode scale (Right PINCH while focused)
                     if (
 
                         self._focus_active
@@ -2465,7 +2244,6 @@ class SystemManager:
 
                             self._focus_transform._pre_focus_scale = locked_obj.scale
 
-                    # Right TWO → enter / exit focus mode
                     elif self.gesture_right is Gesture.TWO:
 
                         self._lock_scale_origin = None
@@ -2506,7 +2284,6 @@ class SystemManager:
 
                             self.current_state = InteractionState.FOCUS
 
-                    # Right PINCH (non-focus) → scale
                     elif self.gesture_right is Gesture.PINCH:
 
                         if self.left_hand is not None and self.right_hand is not None:
@@ -2539,7 +2316,6 @@ class SystemManager:
 
                                 )
 
-                    # Default → translate
                     else:
 
                         self._lock_scale_origin = None
@@ -2560,26 +2336,22 @@ class SystemManager:
 
                             locked_obj.position = self._lock_obj_origin + hand_delta
 
-
-                # Both THUMB_UP → cycle render mode
                 if (
 
-                    self.gesture_right is Gesture.THUMB_UP
+                    self.gesture_right is Gesture.HANGLOOSE
 
-                    and self.gesture_left is Gesture.THUMB_UP
+                    and self.gesture_left is Gesture.HANGLOOSE
 
-                    and not (self._prev_gesture_right is Gesture.THUMB_UP
+                    and not (self._prev_hangloose_right
 
-                             and self._prev_gesture_left is Gesture.THUMB_UP)
+                             and self._prev_hangloose_left)
 
                 ):
 
                     new_rm = self.renderer.cycle_render_mode()
 
-                    print(f"[Air3D] Render mode → {new_rm.name}  [BOTH THUMB_UP gesture]")
+                    print(f"[Air3D] Render mode → {new_rm.name}  [BOTH HANGLOOSE gesture]")
 
-
-                # Focus mode update
                 if (
 
                     self._focus_active
@@ -2644,11 +2416,9 @@ class SystemManager:
 
             self._prev_hangloose_right = self.gesture_right is Gesture.HANGLOOSE
 
-            return  # early-return: locked path done
+            self._prev_hangloose_left  = self.gesture_left  is Gesture.HANGLOOSE
 
-        # ------------------------------------------------------------------
-        # UNLOCKED path — mode switching + BUILD + render cycle
-        # ------------------------------------------------------------------
+            return
 
         mode_changed = self.tool_manager.update(self.gesture_right, self.gesture_left)
 
@@ -2690,68 +2460,44 @@ class SystemManager:
 
         self.current_state = InteractionState.HOVER
 
-        # Both THUMB_UP → cycle render mode
-        if (
-
-            self.gesture_right is Gesture.THUMB_UP
-
-            and self.gesture_left is Gesture.THUMB_UP
-
-            and not (self._prev_gesture_right is Gesture.THUMB_UP
-
-                     and self._prev_gesture_left is Gesture.THUMB_UP)
-
-        ):
-
-            new_rm = self.renderer.cycle_render_mode()
-
-            print(f"[Air3D] Render mode → {new_rm.name}  [BOTH THUMB_UP gesture]")
-
-        # Right HANGLOOSE → export scene
         hangloose_r = self.gesture_right is Gesture.HANGLOOSE
+        hangloose_l = self.gesture_left  is Gesture.HANGLOOSE
+        both_hangloose_now  = hangloose_r and hangloose_l
+        both_hangloose_prev = self._prev_hangloose_right and self._prev_hangloose_left
+
+        if both_hangloose_now and not both_hangloose_prev:
+            new_rm = self.renderer.cycle_render_mode()
+            print(f"[Air3D] Render mode → {new_rm.name}  [BOTH HANGLOOSE gesture]")
+
+        thumb_up_r = self.gesture_right is Gesture.THUMB_UP
+        thumb_up_l = self.gesture_left  is Gesture.THUMB_UP
+        both_thumb_up_now  = thumb_up_r and thumb_up_l
+        both_thumb_up_prev = (self._prev_gesture_right is Gesture.THUMB_UP
+                              and self._prev_gesture_left is Gesture.THUMB_UP)
 
         _now = time.perf_counter()
 
         if (
-
-            hangloose_r
-
-            and not self._prev_hangloose_right
-
+            both_thumb_up_now
+            and not both_thumb_up_prev
             and (_now - self._last_export_time) >= 5.0
-
         ):
-
             stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-
             fname = f"air3d_scene_{stamp}"
-
             exported = Exporter.export_to_blend(
-
                 self.scene,
-
-                f"exports/{fname}.blend",
-
+                f"D:/exports/{fname}.blend",
             )
-
             if exported:
-
                 self._export_notif.trigger(exported, export_type="SCENE")
-
                 self._last_export_time = _now
-
-                print(f"[Air3D] SCENE EXPORT → exports/{exported}  [R-HANGLOOSE]")
-
-        self._prev_hangloose_right = hangloose_r
+                print(f"[Air3D] SCENE EXPORT → D:/exports/{exported}  [BOTH THUMB_UP]")
+        self._prev_hangloose_left  = hangloose_l
 
         self._prev_gesture_left  = self.gesture_left
 
         self._prev_gesture_right = self.gesture_right
 
-
-    # -----------------------------------------------------------------------
-    # World bounds helpers
-    # -----------------------------------------------------------------------
     _WB_X: float = 4.2
     _WB_Y: float = 2.8
     _WB_Z_MIN: float = -1.2
@@ -2791,11 +2537,6 @@ class SystemManager:
             p[2] = float(np.clip(p[2],  wb_z_min, wb_z_max))
             so.position = p
             so.display_position = p.copy()
-
-
-    # -----------------------------------------------------------------------
-    # Import helpers
-    # -----------------------------------------------------------------------
 
     def _load_imports_folder(self, *, silent: bool = False) -> None:
 
@@ -2853,7 +2594,6 @@ class SystemManager:
 
                 print("[Air3D] imports/ scan: no meshes could be loaded.")
 
-
     def _load_startup_files(self) -> None:
 
         from pathlib import Path
@@ -2893,9 +2633,6 @@ class SystemManager:
         if loaded_count > 0:
 
             print(f"[Air3D] Auto-loaded {loaded_count} OBJ file(s) from assets/startup/")
-
-
-    # -----------------------------------------------------------------------
 
     def _fling(self) -> None:
 
@@ -2940,7 +2677,6 @@ class SystemManager:
                 print(f"[Air3D] Object flung at {velocity:.1f} u/s — deleted!")
 
         self._prev_state = self.current_state
-
 
     def _transform(self) -> None:
 
@@ -3052,7 +2788,6 @@ class SystemManager:
 
             self.scaler.reset()
 
-
     def _lerp(self) -> None:
 
         for obj in self.scene.objects:
@@ -3062,7 +2797,6 @@ class SystemManager:
                 obj.display_position, obj.position, _OBJ_LERP,
 
             )
-
 
     def _keys(self) -> bool:
 
@@ -3100,9 +2834,9 @@ class SystemManager:
 
             stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-            Exporter.export_to_obj(self.scene, f"exports/scene_{stamp}.obj")
+            Exporter.export_to_obj(self.scene, f"D:/exports/scene_{stamp}.obj")
 
-            Exporter.export_to_stl(self.scene, f"exports/scene_{stamp}.stl")
+            Exporter.export_to_stl(self.scene, f"D:/exports/scene_{stamp}.stl")
 
         self._prev_s = s_now
 
@@ -3260,7 +2994,6 @@ class SystemManager:
 
         return True
 
-
     def _decide_cursor_look(self) -> None:
 
         if self._locked:
@@ -3360,7 +3093,6 @@ class SystemManager:
                 self.cursor_color = mode_color
 
                 self.cursor_scale = _CURSOR_SCALE_IDLE
-
 
     def _overlay(self) -> None:
 
@@ -3507,9 +3239,6 @@ class SystemManager:
 
         self.spatial.draw(self.frame, selected_obj, self.view, self.proj)
 
-        # ------------------------------------------------------------------
-        # Banner frame (notifications drawn on separate layer, composited last)
-        # ------------------------------------------------------------------
         fh_f0, fw_f0 = self.frame.shape[:2]
 
         if (
@@ -3530,7 +3259,6 @@ class SystemManager:
 
         self.frame = self._banner_frame
 
-        # ---- SPLIT feedback ----
         split_elapsed = time.perf_counter() - self._split_feedback_time
 
         if split_elapsed < self._SPLIT_FEEDBACK_DURATION:
@@ -3633,7 +3361,6 @@ class SystemManager:
 
                                    (80, 80, ring_alpha), 2)
 
-        # ---- MERGE feedback ----
         merge_fb_elapsed = time.perf_counter() - self._merge_feedback_time
 
         if merge_fb_elapsed < self._MERGE_FEEDBACK_DURATION:
@@ -3722,10 +3449,8 @@ class SystemManager:
 
                                (30, int(200 * alpha_m), 30), 2)
 
-        # Restore real frame for gallery overlay (drawn directly on camera feed)
         self.frame = _real_frame
 
-        # ---- Merge gallery overlay ----
         if (
 
             self._merge_phase == 2
@@ -3762,7 +3487,8 @@ class SystemManager:
 
             cell_h = u_h / g_rows
 
-            # Per-cell alpha blend — avoids a full self.frame.copy()
+            overlay = self.frame.copy()
+
             for gi, slot in enumerate(self._merge_gallery):
 
                 row = gi // g_cols
@@ -3815,11 +3541,13 @@ class SystemManager:
 
                     bg_clr = (35, 35, 35)
 
-                # Blend only the cell ROI instead of the whole frame
-                cell_roi = self.frame[y1:y2, x1:x2]
-                if cell_roi.size > 0:
-                    bg_fill = np.full_like(cell_roi, bg_clr)
-                    cv2.addWeighted(bg_fill, 0.4, cell_roi, 0.6, 0, dst=cell_roi)
+                cv2.rectangle(overlay, (x1, y1), (x2, y2),
+
+                              bg_clr, cv2.FILLED)
+
+            cv2.addWeighted(overlay, 0.4, self.frame, 0.6, 0,
+
+                            self.frame)
 
             for gi, slot in enumerate(self._merge_gallery):
 
@@ -3953,7 +3681,6 @@ class SystemManager:
 
                         (80, 255, 200), 2, cv2.LINE_AA)
 
-        # Switch back to banner frame for notifications
         self.frame = self._banner_frame
 
         self._export_notif.draw(self.frame)
@@ -3962,7 +3689,6 @@ class SystemManager:
 
         self._import_menu.draw(self.frame)
 
-        # ---- CLONE feedback ----
         clone_fb_elapsed = time.perf_counter() - self._clone_feedback_time
 
         if clone_fb_elapsed < self._CLONE_FEEDBACK_DURATION:
@@ -4049,7 +3775,6 @@ class SystemManager:
 
                                (int(200 * alpha_c), 30, int(200 * alpha_c)), 2)
 
-        # ---- Manual placement instructions ----
         if self._merge_phase == 3:
 
             fh_p3, fw_p3 = self.frame.shape[:2]
@@ -4086,34 +3811,18 @@ class SystemManager:
 
                         clr_p3, 2, cv2.LINE_AA)
 
-        # Composite banner onto alpha mask for OpenGL overlay.
-        # Uses pre-allocated BGRA buffer to avoid per-frame np.dstack.
         if self._banner_frame is not None and self._banner_frame.any():
-            fh_b, fw_b = self._banner_frame.shape[:2]
-            # Lazily allocate / resize the reusable BGRA buffer
-            if (
-                self._banner_bgra_buf is None
-                or self._banner_bgra_buf.shape[0] != fh_b
-                or self._banner_bgra_buf.shape[1] != fw_b
-            ):
-                self._banner_bgra_buf = np.empty((fh_b, fw_b, 4), dtype=np.uint8)
-                self._banner_alpha_buf = np.empty((fh_b, fw_b), dtype=np.uint8)
 
-            # Copy BGR channels into BGRA buffer
-            self._banner_bgra_buf[:, :, :3] = self._banner_frame
-            # Alpha = max of B/G/R channels, thresholded to 0 or 255
-            np.max(self._banner_frame, axis=2, out=self._banner_alpha_buf)
-            np.minimum(self._banner_alpha_buf, 1, out=self._banner_alpha_buf)
-            np.multiply(self._banner_alpha_buf, 255, out=self._banner_alpha_buf)
-            self._banner_bgra_buf[:, :, 3] = self._banner_alpha_buf
+            mask = np.any(self._banner_frame != 0, axis=2).astype(np.uint8) * 255
 
-            self._banner_frame_bgra = self._banner_bgra_buf
+            self._banner_frame_bgra = np.dstack([self._banner_frame, mask])
+
         else:
+
             self._banner_frame_bgra = None
 
         self.frame = _real_frame
         self.profiler.end_overlay()
-
 
     def _render(self) -> None:
 
@@ -4637,9 +4346,6 @@ class SystemManager:
 
         self.profiler.end_render()
 
-
-    # -----------------------------------------------------------------------
-
     def run(self) -> None:
 
         """Execute the main loop until the user quits."""
@@ -4684,13 +4390,9 @@ class SystemManager:
 
             self.shutdown()
 
-
-# ---------------------------------------------------------------------------
-
 def main() -> None:
 
     SystemManager().run()
-
 
 if __name__ == "__main__":
 

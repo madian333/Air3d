@@ -29,20 +29,12 @@ from typing import List, Optional
 
 import numpy as np
 
-
-                                                                  
 _TARGET_RADIUS: float = 1.0
 
-                                                                  
 IMPORT_COLOR = (0.35, 0.80, 0.70)
-
 
 class Importer:
     """Static utility for loading ``.obj`` files into the Air3D scene."""
-
-                                                                          
-                
-                                                                          
 
     @staticmethod
     def scan_folder(folder: str | Path) -> List[Path]:
@@ -86,7 +78,7 @@ class Importer:
         Mesh | None
             Fully uploaded GPU mesh, or ``None`` if parsing fails.
         """
-        from src.geometry.mesh import Mesh                                  
+        from src.geometry.mesh import Mesh
 
         path = Path(path)
         if not path.exists():
@@ -96,8 +88,8 @@ class Importer:
         try:
             raw_verts: List[List[float]] = []
             raw_normals: List[List[float]] = []
-            face_vert_idxs: List[List[int]] = []                           
-            face_norm_idxs: List[List[int]] = []                                          
+            face_vert_idxs: List[List[int]] = []
+            face_norm_idxs: List[List[int]] = []
 
             with open(path, encoding="utf-8", errors="replace") as fh:
                 for line in fh:
@@ -115,15 +107,15 @@ class Importer:
                         raw_normals.append([float(x) for x in parts[1:4]])
 
                     elif directive == "f":
-                                                                           
+
                         v_idxs, n_idxs = [], []
                         for tok in parts[1:]:
                             sub = tok.split("/")
-                            v_idxs.append(int(sub[0]) - 1)                     
+                            v_idxs.append(int(sub[0]) - 1)
                             if len(sub) == 3 and sub[2]:
                                 n_idxs.append(int(sub[2]) - 1)
                             elif len(sub) == 2 and sub[1]:
-                                                              
+
                                 n_idxs.append(-1)
                             else:
                                 n_idxs.append(-1)
@@ -136,12 +128,11 @@ class Importer:
 
             vertices = np.array(raw_verts, dtype=np.float32)
 
-                                                                          
             tri_faces: List[List[int]] = []
             for poly in face_vert_idxs:
                 if len(poly) < 3:
                     continue
-                                       
+
                 for k in range(1, len(poly) - 1):
                     tri_faces.append([poly[0], poly[k], poly[k + 1]])
 
@@ -151,14 +142,11 @@ class Importer:
 
             faces = np.array(tri_faces, dtype=np.uint32)
 
-                                                      
             n_verts = len(vertices)
             faces = np.clip(faces, 0, n_verts - 1)
 
-                                      
             vertices = Importer._normalise(vertices)
 
-                                  
             mesh = Mesh(vertices, faces)
             mesh.compute_normals()
             mesh.upload()
@@ -169,22 +157,17 @@ class Importer:
             )
             return mesh
 
-        except Exception as exc:                
+        except Exception as exc:
             print(f"[Importer] Failed to load '{path.name}': {exc}")
             return None
-
-                                                                          
-                     
-                                                                          
 
     @staticmethod
     def _normalise(vertices: np.ndarray) -> np.ndarray:
         """Centre and scale *vertices* so the bounding sphere == _TARGET_RADIUS."""
-                          
+
         centre = vertices.mean(axis=0)
         vertices = vertices - centre
 
-                                
         radii = np.linalg.norm(vertices, axis=1)
         max_r = float(radii.max())
         if max_r > 1e-9:
